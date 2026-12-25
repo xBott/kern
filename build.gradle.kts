@@ -18,8 +18,6 @@ allprojects {
         mavenCentral()
     }
 
-    // After changing dependencies, update the lock files:
-    // ./gradlew resolveAndLockAll --write-locks
     dependencyLocking {
         lockAllConfigurations()
     }
@@ -94,8 +92,6 @@ subprojects {
         }
     }
 
-    // Releases are always signed, snapshots are not. Uses the local gpg command, so the key
-    // stays in the gpg keyring. To choose a key, set signing.gnupg.keyName in ~/.gradle/gradle.properties.
     if (!version.toString().endsWith("-SNAPSHOT")) {
         configure<SigningExtension> {
             useGpgCmd()
