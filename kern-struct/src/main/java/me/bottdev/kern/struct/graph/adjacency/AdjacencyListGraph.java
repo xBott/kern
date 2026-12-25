@@ -9,7 +9,8 @@ import java.util.*;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
-/// Immutable adjacency-list graph implementation.
+/// Immutable adjacency-list graph implementation. Safe to read from several threads,
+/// as long as the adjacency map passed to the constructor is not modified.
 ///
 /// @param <N> node type
 /// @param <E> edge endpoint type
@@ -17,37 +18,29 @@ public class AdjacencyListGraph<N, E extends EndpointPair<N>> extends AbstractGr
 
     protected final Map<N, Set<E>> adjacencyMap;
 
-    private Set<N> nodesView;
-    private Set<E> cachedEdges;
-    private final Map<N, Set<E>> cachedIncidentEdges;
+    private volatile Set<E> cachedEdges;
 
     /// Creates a graph backed by the provided adjacency map.
     public AdjacencyListGraph(PropertyStore propertyStore, Map<N, Set<E>> adjacencyMap) {
         super(propertyStore);
         this.adjacencyMap = adjacencyMap;
-        this.nodesView = null;
-        this.cachedEdges = null;
-        this.cachedIncidentEdges = new HashMap<>();
     }
 
     protected void invalidateCache() {
-        nodesView = null;
         cachedEdges = null;
-        cachedIncidentEdges.clear();
     }
 
     @Override
     public Set<N> nodes() {
-        if (nodesView == null) {
-            nodesView = Collections.unmodifiableSet(adjacencyMap.keySet());
-        }
-        return nodesView;
+        return Collections.unmodifiableSet(adjacencyMap.keySet());
     }
 
     @Override
     public Set<E> edges() {
 
-        if (cachedEdges == null) {
+        Set<E> cached = cachedEdges;
+
+        if (cached == null) {
             Set<E> edges = new LinkedHashSet<>();
 
             adjacencyMap.forEach((node, value) -> {
@@ -58,17 +51,18 @@ public class AdjacencyListGraph<N, E extends EndpointPair<N>> extends AbstractGr
                 }
             });
 
-            cachedEdges = Collections.unmodifiableSet(edges);
+            cached = Collections.unmodifiableSet(edges);
+            cachedEdges = cached;
         }
 
-        return cachedEdges;
+        return cached;
     }
 
     @Override
     public Set<E> incidentEdges(N node) {
         Set<E> edges = adjacencyMap.get(node);
         if (edges == null) return Collections.emptySet();
-        return cachedIncidentEdges.computeIfAbsent(node, ignored -> Collections.unmodifiableSet(edges));
+        return Collections.unmodifiableSet(edges);
     }
 
     @Override
@@ -78,12 +72,7 @@ public class AdjacencyListGraph<N, E extends EndpointPair<N>> extends AbstractGr
 
     @Override
     public boolean hasEdge(E edge) {
-        return edges().contains(edge);
-    }
-
-    @Override
-    public boolean hasEdgeConnecting(N nodeU, N nodeV) {
-        return false;
+        return incidentEdges(edge.nodeU()).contains(edge);
     }
 
     protected Map<N, Set<E>> deepCopyAdjacencyMap() {
@@ -175,4 +164,10 @@ public class AdjacencyListGraph<N, E extends EndpointPair<N>> extends AbstractGr
         sb.append('}');
         return sb.toString();
     }
+
+    @Override
+    public boolean hasEdgeConnecting(N nodeU, N nodeV) {
+        return false;
+    }
+
 }
