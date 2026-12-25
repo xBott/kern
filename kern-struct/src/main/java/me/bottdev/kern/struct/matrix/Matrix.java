@@ -1,47 +1,29 @@
 package me.bottdev.kern.struct.matrix;
 
-import lombok.Getter;
+/// Read-only access to a matrix. The matrix itself may still change if it is a [MutableMatrix].
+///
+/// Matrices are equal when they have the same size and equal values, whether they are mutable or not.
+///
+/// @param <T> type of the values
+public interface Matrix<T> {
 
-import java.lang.reflect.Array;
+    int getRows();
 
-public abstract class Matrix<T> {
+    int getColumns();
 
-    @Getter
-    protected final int rows;
-    @Getter
-    protected final int columns;
-    protected final T[][] data;
+    /// @throws IndexOutOfBoundsException if the position is outside the matrix
+    T get(int row, int column);
 
-    @SuppressWarnings("unchecked")
-    public Matrix(Class<T> clazz, int rows, int columns) {
-        this.rows = rows;
-        this.columns = columns;
-        this.data = (T[][]) Array.newInstance(clazz, rows, columns);
+    /// Returns the value at a position, or the default one if the value is `null`.
+    ///
+    /// @throws IndexOutOfBoundsException if the position is outside the matrix
+    default T getOrDefault(int row, int column, T defaultValue) {
+        T value = get(row, column);
+        return value != null ? value : defaultValue;
     }
 
-    public T get(int row, int column) {
-        return data[row][column];
-    }
-
-    public T getOrDefault(int row, int column, T defaultValue) {
-        return data[row][column] != null ? get(row, column) : defaultValue;
-    }
-
-    public void set(int row, int column, T value) {
-        data[row][column] = value;
-    }
-
-    public boolean hasSameSize(Matrix<T> other) {
-        return this.rows == other.rows && this.columns == other.columns;
-    }
-
-    public void print() {
-        for (int row = 0; row < rows; row++) {
-            for (int column = 0; column < columns; column++) {
-                System.out.print(get(row, column) + " ");
-            }
-            System.out.print("\n");
-        }
+    default boolean hasSameSize(Matrix<?> other) {
+        return getRows() == other.getRows() && getColumns() == other.getColumns();
     }
 
 }

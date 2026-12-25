@@ -154,13 +154,12 @@ public class ArrayGrid<T> implements Grid<T> {
                 double relRow = row - centerRow;
                 double relCol = col - centerColumn;
 
-                DoubleMatrix point = new DoubleMatrix(1, 2)
-                        .setRow(0, new Double[]{relRow, relCol});
+                DoubleMatrix point = DoubleMatrix.of(1, 2, relRow, relCol);
 
                 DoubleMatrix rotated = point.multiply(rotationMatrix);
 
-                double r = rotated.get(0, 0);
-                double c = rotated.get(0, 1);
+                double r = rotated.getDouble(0, 0);
+                double c = rotated.getDouble(0, 1);
 
                 minRow = Math.min(minRow, r);
                 maxRow = Math.max(maxRow, r);
@@ -186,13 +185,12 @@ public class ArrayGrid<T> implements Grid<T> {
                 double relRow = row - centerRow;
                 double relCol = col - centerColumn;
 
-                DoubleMatrix point = new DoubleMatrix(1, 2)
-                        .setRow(0, new Double[]{relRow, relCol});
+                DoubleMatrix point = DoubleMatrix.of(1, 2, relRow, relCol);
 
                 DoubleMatrix rotated = point.multiply(rotationMatrix);
 
-                int newRow = (int) Math.round(rotated.get(0, 0) + offsetRow);
-                int newCol = (int) Math.round(rotated.get(0, 1) + offsetCol);
+                int newRow = (int) Math.round(rotated.getDouble(0, 0) + offsetRow);
+                int newCol = (int) Math.round(rotated.getDouble(0, 1) + offsetCol);
 
                 builder.cell(newRow, newCol, value);
 
