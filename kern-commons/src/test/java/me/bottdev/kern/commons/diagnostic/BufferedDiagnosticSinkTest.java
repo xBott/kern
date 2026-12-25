@@ -69,4 +69,19 @@ class BufferedDiagnosticSinkTest {
         assertThat(sink.getDiagnostics()).isEmpty();
     }
 
+    @Test
+    @DisplayName("has: remembers severities of overwritten diagnostics until clear")
+    void hasRemembersOverwrittenDiagnostics() {
+        sink.accept(TestDiagnostic.error("error"));
+        for (int i = 0; i < 16; i++) sink.accept(TestDiagnostic.info("info"));
+
+        assertThat(sink.getDiagnostics().hasErrors()).isFalse();
+        assertTrue(sink.hasErrors());
+
+        sink.clear();
+
+        assertFalse(sink.hasErrors());
+        assertFalse(sink.has(DiagnosticSeverity.INFO));
+    }
+
 }
