@@ -47,8 +47,8 @@ public record SimpleTypedKey<T>(Class<T> type, String qualifier) implements Type
 
     @Override
     public T cast(Object object) {
-        Class<?> objectClass = object.getClass();
-        if (objectClass != type) throw new ClassCastException(objectClass + " can't be casted to " + type + " using TypedKey.");
+        if (!type.isInstance(object))
+            throw new ClassCastException(object.getClass() + " can't be casted to " + type + " using TypedKey.");
         return type.cast(object);
     }
 
