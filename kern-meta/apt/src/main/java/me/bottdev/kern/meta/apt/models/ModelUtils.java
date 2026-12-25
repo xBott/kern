@@ -42,14 +42,13 @@ public final class ModelUtils {
         return switch (element) {
             case QualifiedNameable qualified -> qualified.getQualifiedName().toString();
             case ExecutableElement executable -> {
-                executable.getTypeParameters().forEach(parameter -> parameter.getBounds().forEach(TypeRefReader::read));
-                executable.getParameters().forEach(parameter -> TypeRefReader.read(parameter.asType()));
-
                 String bounds = executable.getTypeParameters().stream()
-                        .map(parameter -> parameter + " extends " + parameter.getBounds())
+                        .map(parameter -> parameter + " extends " + parameter.getBounds().stream()
+                                .map(TypeRefReader::describe)
+                                .collect(Collectors.joining("&")))
                         .collect(Collectors.joining(",", "<", ">"));
                 String parameters = executable.getParameters().stream()
-                        .map(parameter -> parameter.asType().toString())
+                        .map(parameter -> TypeRefReader.describe(parameter.asType()))
                         .collect(Collectors.joining(",", "(", ")"));
                 yield readKey(executable.getEnclosingElement()) + "#"
                         + (executable.getTypeParameters().isEmpty() ? "" : bounds)
