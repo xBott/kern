@@ -10,6 +10,10 @@ import java.util.List;
 
 public interface ExecutableModel extends NamedModel, ModifiedModel {
 
+    /// Returns the unique signature of this executable: declaring type, name and parameter types,
+    /// for example `com.example.Service#run(int,java.lang.String)`.
+    String signature();
+
     List<ParameterModel> parameters();
     List<TypeParameterModel> typeParameters();
     List<TypeRef> thrownTypes();

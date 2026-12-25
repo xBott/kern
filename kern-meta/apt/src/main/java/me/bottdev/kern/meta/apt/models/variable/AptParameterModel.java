@@ -9,6 +9,7 @@ import java.util.Set;
 record AptParameterModel(
         ElementHandle handle,
         String simpleName,
+        String owner,
         Set<Modifier> modifiers,
         List<AnnotationModel> annotations,
         TypeRef type

@@ -15,6 +15,7 @@ public final class AptVariableModelReader {
         return new AptFieldModel(
                 new AptElementHandle(element),
                 element.getSimpleName().toString(),
+                ModelUtils.readKey(element.getEnclosingElement()),
                 ModelUtils.readModifiers(element),
                 ModelUtils.readAnnotations(element),
                 TypeRefReader.read(element.asType()),
@@ -26,6 +27,7 @@ public final class AptVariableModelReader {
         return new AptParameterModel(
                 new AptElementHandle(element),
                 element.getSimpleName().toString(),
+                ModelUtils.readKey(element.getEnclosingElement()),
                 ModelUtils.readModifiers(element),
                 ModelUtils.readAnnotations(element),
                 TypeRefReader.read(element.asType())

@@ -18,6 +18,7 @@ public final class AptExecutableModelReader {
         return new AptMethodModel(
                 new AptElementHandle(element),
                 element.getSimpleName().toString(),
+                ModelUtils.readKey(element),
                 ModelUtils.readModifiers(element),
                 ModelUtils.readAnnotations(element),
                 readParameters(element),
@@ -32,6 +33,7 @@ public final class AptExecutableModelReader {
         return new AptConstructorModel(
                 new AptElementHandle(element),
                 element.getSimpleName().toString(),
+                ModelUtils.readKey(element),
                 ModelUtils.readModifiers(element),
                 ModelUtils.readAnnotations(element),
                 readParameters(element),

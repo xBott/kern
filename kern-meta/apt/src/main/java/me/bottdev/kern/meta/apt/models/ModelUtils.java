@@ -3,6 +3,7 @@ package me.bottdev.kern.meta.apt.models;
 import me.bottdev.kern.meta.apt.models.variable.AptAnnotationElementModel;
 import me.bottdev.kern.meta.apt.models.variable.AptEnumConstantModel;
 import me.bottdev.kern.meta.apt.models.variable.AptRecordComponentModel;
+import me.bottdev.kern.meta.core.exceptions.DeferException;
 import me.bottdev.kern.meta.core.models.*;
 import me.bottdev.kern.meta.core.models.Modifier;
 import me.bottdev.kern.meta.core.models.variable.EnumConstantModel;
@@ -29,6 +30,33 @@ public final class ModelUtils {
         int lastDot = typeElement.getQualifiedName().toString().lastIndexOf('.');
         return lastDot > 0 ? typeElement.getQualifiedName().toString().substring(0, lastDot) : "";
 
+    }
+
+    /// Returns a key that identifies the element among all elements of the same kind.
+    /// Unlike the element itself, it stays the same in every processing round.
+    ///
+    /// Type parameter bounds are included, because overloads may differ only in them.
+    ///
+    /// @throws DeferException if the signature refers to a type that is not resolved yet
+    public static String readKey(Element element) {
+        return switch (element) {
+            case QualifiedNameable qualified -> qualified.getQualifiedName().toString();
+            case ExecutableElement executable -> {
+                executable.getTypeParameters().forEach(parameter -> parameter.getBounds().forEach(TypeRefReader::read));
+                executable.getParameters().forEach(parameter -> TypeRefReader.read(parameter.asType()));
+
+                String bounds = executable.getTypeParameters().stream()
+                        .map(parameter -> parameter + " extends " + parameter.getBounds())
+                        .collect(Collectors.joining(",", "<", ">"));
+                String parameters = executable.getParameters().stream()
+                        .map(parameter -> parameter.asType().toString())
+                        .collect(Collectors.joining(",", "(", ")"));
+                yield readKey(executable.getEnclosingElement()) + "#"
+                        + (executable.getTypeParameters().isEmpty() ? "" : bounds)
+                        + executable.getSimpleName() + parameters;
+            }
+            default -> readKey(element.getEnclosingElement()) + "#" + element.getSimpleName();
+        };
     }
 
     public static List<AnnotationModel> readAnnotations(Element element) {

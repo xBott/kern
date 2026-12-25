@@ -10,6 +10,7 @@ import java.util.Set;
 record AptMethodModel(
         ElementHandle handle,
         String simpleName,
+        String signature,
         Set<Modifier> modifiers,
         List<AnnotationModel> annotations,
         List<ParameterModel> parameters,
