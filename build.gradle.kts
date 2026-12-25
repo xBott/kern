@@ -7,8 +7,14 @@ plugins {
 }
 
 val rootEnvVars = DotEnvBuilder.dotEnv {
-    addFile("$rootDir/.env")
+    addFileIfExists("$rootDir/.env")
 }
+
+fun credential(name: String): String? =
+    (rootEnvVars[name] ?: providers.environmentVariable(name).orNull)?.takeIf { it.isNotBlank() }
+
+val repoUsername = credential("REPO_USERNAME")
+val repoPassword = credential("REPO_PASSWORD")
 
 allprojects {
     project.group = "me.bottdev"
@@ -72,8 +78,8 @@ subprojects {
                     uri("https://reposlite.nimbra.net/releases")
 
                 credentials {
-                    username = rootEnvVars["REPO_USERNAME"].toString()
-                    password = rootEnvVars["REPO_PASSWORD"].toString()
+                    username = repoUsername
+                    password = repoPassword
                 }
 
                 authentication {
@@ -89,6 +95,15 @@ subprojects {
                 version = "${project.version}"
                 from(components["java"])
             }
+        }
+    }
+
+    val hasCredentials = repoUsername != null && repoPassword != null
+    tasks.withType<PublishToMavenRepository>().configureEach {
+        doFirst {
+            if (!hasCredentials) throw GradleException(
+                "Publishing needs REPO_USERNAME and REPO_PASSWORD, set in .env or as environment variables"
+            )
         }
     }
 
