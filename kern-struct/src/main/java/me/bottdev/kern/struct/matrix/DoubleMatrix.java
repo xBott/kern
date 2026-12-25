@@ -39,8 +39,8 @@ public final class DoubleMatrix extends AbstractDoubleMatrix {
     public static DoubleMatrix getRotationMatrix(double degrees) {
         double normalized = ((degrees % 360) + 360) % 360;
 
-        if (normalized == 0.0)   return ROTATE_360;
-        if (normalized == 90.0)  return ROTATE_90;
+        if (normalized == 0.0) return ROTATE_360;
+        if (normalized == 90.0) return ROTATE_90;
         if (normalized == 180.0) return ROTATE_180;
         if (normalized == 270.0) return ROTATE_270;
 
