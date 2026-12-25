@@ -1,92 +1,52 @@
 package me.bottdev.kern.struct.algorithms.cycle;
 
-import me.bottdev.kern.struct.algorithms.traverse.*;
-import me.bottdev.kern.struct.graph.EndpointPair;
 import me.bottdev.kern.struct.graph.Graph;
+import me.bottdev.kern.struct.graph.endpoints.Directed;
 import me.bottdev.kern.struct.paths.CyclePath;
 
 import java.util.*;
 
+/// Finds cycles with a depth-first search. Does not use recursion, so the depth of the graph is not limited.
 public class SimpleCycleDetector implements CycleDetector {
 
     @Override
-    public <N, E extends EndpointPair<N>> Optional<CyclePath<N>> detect(
-            Graph<N, E> graph
-    ) {
+    public <N> Optional<CyclePath<N>> detect(Graph<N, ? extends Directed<N>> graph) {
+
         Set<N> visited = new HashSet<>();
-        Set<N> visiting = new HashSet<>();
-        List<N> path = new ArrayList<>();
 
         for (N node : graph.nodes()) {
-
-            if (visited.contains(node)) {
-                continue;
-            }
-
-            Optional<CyclePath<N>> cycle = dfs(
-                    graph,
-                    node,
-                    visited,
-                    visiting,
-                    path
-            );
-
-            if (cycle.isPresent()) {
-                return cycle;
-            }
+            Optional<CyclePath<N>> cycle = detectFrom(graph, node, visited);
+            if (cycle.isPresent()) return cycle;
         }
 
         return Optional.empty();
     }
 
-    private <N, E extends EndpointPair<N>> Optional<CyclePath<N>> dfs(
-            Graph<N, E> graph,
-            N current,
-            Set<N> visited,
-            Set<N> visiting,
-            List<N> path
-    ) {
+    private <N> Optional<CyclePath<N>> detectFrom(Graph<N, ? extends Directed<N>> graph, N start, Set<N> visited) {
 
-        if (visiting.contains(current)) {
+        if (!visited.add(start)) return Optional.empty();
 
-            int cycleStart = path.indexOf(current);
+        // Nodes between the start and the current one, each with its remaining successors.
+        SequencedMap<N, Iterator<N>> path = new LinkedHashMap<>();
+        path.put(start, graph.successors(start).iterator());
 
-            List<N> cycle = new ArrayList<>(
-                    path.subList(cycleStart, path.size())
-            );
+        while (!path.isEmpty()) {
+            Iterator<N> successors = path.lastEntry().getValue();
 
-            cycle.add(current);
-
-            return Optional.of(
-                    new CyclePath<>(cycle)
-            );
-        }
-
-        if (visited.contains(current)) {
-            return Optional.empty();
-        }
-
-        visiting.add(current);
-        path.add(current);
-
-        for (N successor : graph.successors(current)) {
-
-            Optional<CyclePath<N>> result = dfs(
-                    graph,
-                    successor,
-                    visited,
-                    visiting,
-                    path
-            );
-
-            if (result.isPresent()) {
-                return result;
+            if (!successors.hasNext()) {
+                path.pollLastEntry();
+                continue;
             }
-        }
 
-        path.removeLast();
-        visiting.remove(current);
-        visited.add(current);
+            N successor = successors.next();
+            if (path.containsKey(successor)) {
+                List<N> nodes = new ArrayList<>(path.keySet());
+                List<N> cycle = new ArrayList<>(nodes.subList(nodes.indexOf(successor), nodes.size()));
+                cycle.add(successor);
+                return Optional.of(new CyclePath<>(cycle));
+            }
+            if (visited.add(successor)) path.put(successor, graph.successors(successor).iterator());
+        }
 
         return Optional.empty();
     }

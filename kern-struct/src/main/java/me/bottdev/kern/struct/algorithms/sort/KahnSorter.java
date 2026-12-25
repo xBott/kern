@@ -25,25 +25,14 @@ public class KahnSorter implements TopologicalSorter {
         int size = graph.nodeCount();
 
         Map<N, Integer> remainingDependencies = new HashMap<>();
-        Map<N, Set<N>> dependents = new HashMap<>();
         Queue<N> ready = new ArrayDeque<>();
 
         graph.nodes().forEach(node -> {
 
-            int outDegree = graph.outDegree(node);
+            int outDegree = graph.successors(node).size();
             remainingDependencies.put(node, outDegree);
             if (outDegree == 0) {
                 ready.add(node);
-            }
-            dependents.putIfAbsent(node, new LinkedHashSet<>());
-
-        });
-
-        graph.edges().forEach(edge -> {
-
-            N from = edge.source();
-            for (N dependency : graph.successors(from)) {
-                dependents.get(from).add(dependency);
             }
 
         });
@@ -67,14 +56,10 @@ public class KahnSorter implements TopologicalSorter {
         }
 
         if (processed != size) {
-
-            Optional<CyclePath<N>> pathOptional = cycleDetector.detect(graph);
-
-            if (pathOptional.isPresent()) {
-                CyclePath<N> path = pathOptional.get();
-                throw new CircularDependencyException(path, "Circular dependency is found in the graph: " + path);
-            }
-
+            CyclePath<N> path = cycleDetector.detect(graph).orElseThrow(() -> new IllegalStateException(
+                    "Only " + resultBuilder.build().ordered().size() + " of " + size
+                            + " nodes were sorted, but the cycle detector found no cycle"));
+            throw new CircularDependencyException(path, "Circular dependency is found in the graph: " + path);
         }
 
         return resultBuilder.build();

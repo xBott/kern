@@ -3,11 +3,15 @@ package me.bottdev.kern.struct.graph;
 import me.bottdev.kern.struct.paths.CyclePath;
 import me.bottdev.kern.struct.algorithms.cycle.SimpleCycleDetector;
 import me.bottdev.kern.struct.graph.adjacency.AdjacencyListGraphBuilder;
+import me.bottdev.kern.struct.graph.endpoints.Directed;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 public class CycleDetectionTests {
 
@@ -23,7 +27,7 @@ public class CycleDetectionTests {
 
         System.out.println("Test graph simple cycle detection: ");
 
-        Graph<String, EndpointPair<String>> graph = new AdjacencyListGraphBuilder<String, EndpointPair<String>>()
+        Graph<String, Directed<String>> graph = new AdjacencyListGraphBuilder<String, Directed<String>>()
                 .addNode("Node1")
                 .addNode("Node2")
                 .addNode("Node3")
@@ -48,5 +52,47 @@ public class CycleDetectionTests {
 
     }
 
+    @Test
+    void deepGraph_isChecked_withoutStackOverflow() {
+
+        int size = 100_000;
+        MutableGraph<Integer, Directed<Integer>> graph = new AdjacencyListGraphBuilder<Integer, Directed<Integer>>().mutable();
+        for (int node = 0; node < size; node++) graph.addEdge(EndpointPairs.directed(node, node + 1));
+
+        assertThat(simpleCycleDetector.detect(graph)).isEmpty();
+
+        graph.addEdge(EndpointPairs.directed(size, size - 2));
+
+        assertThat(simpleCycleDetector.detect(graph)).get()
+                .extracting(CyclePath::nodes).isEqualTo(List.of(size - 2, size - 1, size, size - 2));
+
+    }
+
+    @Test
+    void sharedNode_isNotCycle() {
+
+        Graph<String, Directed<String>> graph = new AdjacencyListGraphBuilder<String, Directed<String>>()
+                .addEdge(EndpointPairs.directed("a", "b"))
+                .addEdge(EndpointPairs.directed("a", "c"))
+                .addEdge(EndpointPairs.directed("b", "d"))
+                .addEdge(EndpointPairs.directed("c", "d"))
+                .immutable();
+
+        assertThat(simpleCycleDetector.detect(graph)).isEmpty();
+
+    }
+
+    @Test
+    void selfLoop_isCycle() {
+
+        Graph<String, Directed<String>> graph = new AdjacencyListGraphBuilder<String, Directed<String>>()
+                .allowsSelfLoops(true)
+                .addEdge(EndpointPairs.directed("a", "b"))
+                .addEdge(EndpointPairs.directed("b", "b"))
+                .immutable();
+
+        assertThat(simpleCycleDetector.detect(graph)).get().extracting(CyclePath::nodes).isEqualTo(List.of("b", "b"));
+
+    }
 
 }
