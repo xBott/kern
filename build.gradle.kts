@@ -99,12 +99,15 @@ subprojects {
     }
 
     val hasCredentials = repoUsername != null && repoPassword != null
-    tasks.withType<PublishToMavenRepository>().configureEach {
-        doFirst {
+    val checkCredentials = tasks.register("checkCredentials") {
+        doLast {
             if (!hasCredentials) throw GradleException(
                 "Publishing needs REPO_USERNAME and REPO_PASSWORD, set in .env or as environment variables"
             )
         }
+    }
+    tasks.withType<PublishToMavenRepository>().configureEach {
+        dependsOn(checkCredentials)
     }
 
     if (!version.toString().endsWith("-SNAPSHOT")) {
