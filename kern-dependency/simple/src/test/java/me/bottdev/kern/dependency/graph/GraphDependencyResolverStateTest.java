@@ -4,7 +4,6 @@ import me.bottdev.kern.dependency.DependOrder;
 import me.bottdev.kern.dependency.DependencyLink;
 import me.bottdev.kern.dependency.Task;
 import me.bottdev.kern.dependency.exceptions.ResolverForgetException;
-import me.bottdev.kern.struct.graph.EndpointPairs;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -51,11 +50,6 @@ class GraphDependencyResolverStateTest {
                             .dependsOn("3", DependencyLink.REQUIRED, DependOrder.AFTER)
                             .build()
             );
-
-            state.graph().addEdge(EndpointPairs.directed("2", "1"));
-            state.graph().addEdge(EndpointPairs.directed("3", "1"));
-            state.graph().addEdge(EndpointPairs.directed("4", "2"));
-            state.graph().addEdge(EndpointPairs.directed("4", "3"));
 
             if (shouldThrow) {
                 assertThrows(ResolverForgetException.class, () -> state.forget(id));

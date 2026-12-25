@@ -1,52 +1,78 @@
 package me.bottdev.kern.dependency.graph;
 
 import me.bottdev.kern.dependency.DependencyAware;
+import me.bottdev.kern.dependency.DependencyRequest;
 import me.bottdev.kern.dependency.DependencyResolverState;
 import me.bottdev.kern.dependency.exceptions.ResolverForgetException;
-import me.bottdev.kern.struct.graph.MutableGraph;
-import me.bottdev.kern.struct.graph.adjacency.AdjacencyListGraphBuilder;
-import me.bottdev.kern.struct.graph.endpoints.Directed;
 
 import java.util.*;
 
+/// Remembers committed objects and which of them requires which.
+///
+/// Relations follow the declared requests only. The order in which objects run does not matter here,
+/// so a dependency is found the same way for every [me.bottdev.kern.dependency.DependOrder].
+///
+/// Thread-safe: every method locks on this object, and a resolver holds the same lock while it resolves.
 public class GraphDependencyResolverState<K, T extends DependencyAware<K>> implements DependencyResolverState<K, T> {
 
-    private final Map<K, T> committed = new HashMap<>();
-    /// Allows self-loops, so that a self-dependency is found as a cycle instead of being rejected by the graph.
-    private final MutableGraph<K, Directed<K>> graph = new AdjacencyListGraphBuilder<K, Directed<K>>()
-            .allowsSelfLoops(true)
-            .mutable();
+    private final Map<K, T> committed = new LinkedHashMap<>();
+    /// Requested keys by dependent. Contains keys of absent optional dependencies too.
+    private final Map<K, Set<K>> requested = new HashMap<>();
+    /// Dependents by requested key, the reverse of `requested`.
+    private final Map<K, Set<K>> dependents = new HashMap<>();
 
     @Override
-    public boolean remembers(K key) {
+    public synchronized boolean remembers(K key) {
         return committed.containsKey(key);
     }
 
     @Override
-    public T get(K key) {
+    public synchronized T get(K key) {
         return committed.get(key);
     }
 
     @Override
-    public Collection<T> committed() {
-        return Collections.unmodifiableCollection(committed.values());
+    public synchronized Collection<T> committed() {
+        return List.copyOf(committed.values());
     }
 
     @Override
-    public Set<K> dependentsOf(K key) {
-        return graph.predecessors(key);
+    public synchronized Set<K> dependentsOf(K key) {
+        if (!committed.containsKey(key)) return Set.of();
+        return Collections.unmodifiableSet(new LinkedHashSet<>(dependents.getOrDefault(key, Set.of())));
     }
 
     @Override
-    public Set<K> dependenciesOf(K key) {
-        return graph.successors(key);
+    public synchronized Set<K> dependenciesOf(K key) {
+        Set<K> dependencies = new LinkedHashSet<>(requested.getOrDefault(key, Set.of()));
+        dependencies.retainAll(committed.keySet());
+        return Collections.unmodifiableSet(dependencies);
     }
 
     @Override
     public void commit(T dependent) {
-        K key = dependent.dependencyKey();
-        if (committed.containsKey(key)) return;
-        committed.put(key, dependent);
+        commitAll(List.of(dependent));
+    }
+
+    /// Saves all dependents, or none of them if reading their dependencies fails.
+    synchronized void commitAll(Collection<T> batch) {
+
+        Map<K, Set<K>> requests = new HashMap<>();
+        for (T dependent : batch) {
+            Set<K> keys = new LinkedHashSet<>();
+            for (DependencyRequest<K> request : dependent.getDependencies()) keys.add(request.key());
+            requests.put(dependent.dependencyKey(), keys);
+        }
+
+        for (T dependent : batch) {
+            K key = dependent.dependencyKey();
+            if (committed.putIfAbsent(key, dependent) != null) continue;
+            requested.put(key, requests.get(key));
+            for (K dependency : requests.get(key)) {
+                dependents.computeIfAbsent(dependency, _ -> new LinkedHashSet<>()).add(key);
+            }
+        }
+
     }
 
     @Override
@@ -54,25 +80,26 @@ public class GraphDependencyResolverState<K, T extends DependencyAware<K>> imple
 
         if (!committed.containsKey(key)) return;
 
-        Set<K> dependents = dependentsOf(key);
-        if (!dependents.isEmpty())
+        Set<K> remaining = dependentsOf(key);
+        if (!remaining.isEmpty())
             throw new ResolverForgetException(
-                    "Can't forget dependency \"" + key + "\", because " + dependents + " depend on it",
-                    dependents
+                    "Can't forget dependency \"" + key + "\", because " + remaining + " depend on it",
+                    remaining
             );
 
-        graph.removeNode(key);
         committed.remove(key);
+        for (K dependency : requested.remove(key)) {
+            dependents.computeIfPresent(dependency, (_, keys) -> {
+                keys.remove(key);
+                return keys.isEmpty() ? null : keys;
+            });
+        }
 
-    }
-
-    public MutableGraph<K, Directed<K>> graph() {
-        return graph;
     }
 
     @Override
-    public String toString() {
-        return "GraphDependencyResolverState[commited=" + committed.keySet() + ", graph=" + graph + "]";
+    public synchronized String toString() {
+        return "GraphDependencyResolverState[committed=" + committed.keySet() + "]";
     }
 
 }

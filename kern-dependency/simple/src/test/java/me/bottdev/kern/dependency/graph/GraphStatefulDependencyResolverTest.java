@@ -8,9 +8,12 @@ import me.bottdev.kern.dependency.simple.graph.GraphStatefulDependencyResolver;
 import me.bottdev.kern.struct.algorithms.cycle.SimpleCycleDetector;
 import me.bottdev.kern.struct.algorithms.sort.KahnSorter;
 import me.bottdev.kern.struct.paths.CyclePath;
+import me.bottdev.kern.dependency.exceptions.ResolverForgetException;
 import org.junit.jupiter.api.*;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static me.bottdev.kern.dependency.Task.task;
 import static org.assertj.core.api.Assertions.*;
@@ -365,6 +368,107 @@ class GraphStatefulDependencyResolverTest {
         )).unwrapOrThrow();
 
         assertThat(result.ordered()).extracting(Task::id).containsExactly("b", "a");
+
+    }
+
+    @Test
+    @DisplayName("forget: a dependency is kept while its dependent exists, even if the dependent runs before it")
+    void forget_beforeDependency() {
+
+        resolver.resolveAndRemember(container(
+                task("a").dependsOn("b", DependencyLink.REQUIRED, DependOrder.BEFORE).build(),
+                task("b").build()
+        )).unwrapOrThrow();
+
+        assertThat(resolver.state().dependenciesOf("a")).containsExactly("b");
+        assertThat(resolver.state().dependentsOf("b")).containsExactly("a");
+        assertThatThrownBy(() -> resolver.state().forget("b")).isInstanceOf(ResolverForgetException.class);
+
+        resolver.state().forget("a");
+        resolver.state().forget("b");
+
+        assertThat(resolver.state().committed()).isEmpty();
+
+    }
+
+    @Test
+    @DisplayName("forget: an optional dependency resolved later is kept while its dependent exists")
+    void forget_optionalDependencyResolvedLater() {
+
+        resolver.resolveAndRemember(container(
+                task("a").dependsOn("b", DependencyLink.OPTIONAL, DependOrder.AFTER).build()
+        )).unwrapOrThrow();
+
+        assertThat(resolver.state().dependenciesOf("a")).isEmpty();
+
+        resolver.resolveAndRemember(container(task("b").build())).unwrapOrThrow();
+
+        assertThatThrownBy(() -> resolver.state().forget("b")).isInstanceOf(ResolverForgetException.class);
+
+    }
+
+    @Test
+    @DisplayName("resolveAndRemember: a cycle through an optional dependency resolved later is reported")
+    void resolveAndRemember_lateCycle() {
+
+        resolver.resolveAndRemember(container(
+                task("a").dependsOn("b", DependencyLink.OPTIONAL, DependOrder.AFTER).build()
+        )).unwrapOrThrow();
+
+        var result = resolver.resolveAndRemember(container(
+                task("b").dependsOn("a", DependencyLink.REQUIRED, DependOrder.AFTER).build()
+        ));
+
+        assertThat(result.unwrapDiagnostics()).extracting(DependencyDiagnostic::type).containsExactly("circular_dependency");
+        assertThat(resolver.state().committed()).extracting(Task::id).containsExactly("a");
+
+    }
+
+    @Test
+    @DisplayName("state: views do not change after they are returned")
+    void state_returnsCopies() {
+
+        resolver.resolveAndRemember(container(task("a").build())).unwrapOrThrow();
+        var committed = resolver.state().committed();
+        resolver.resolveAndRemember(container(task("b").build())).unwrapOrThrow();
+
+        assertThat(committed).hasSize(1);
+
+    }
+
+    @Test
+    @DisplayName("state: can be read and changed while the resolver is working")
+    void state_isThreadSafe() throws Exception {
+
+        int count = 3_000;
+        var failure = new AtomicReference<Throwable>();
+        var running = new AtomicBoolean(true);
+
+        Thread changing = Thread.ofPlatform().start(() -> {
+            try {
+                while (running.get()) {
+                    for (Task task : resolver.state().committed()) {
+                        resolver.state().dependentsOf(task.id());
+                        resolver.state().forget(task.id());
+                    }
+                }
+            } catch (Throwable ex) {
+                failure.set(ex);
+            }
+        });
+        try {
+            for (int i = 0; i < count; i++) {
+                resolver.resolveAndRemember(container(task("a" + i).build(), task("b" + i).build())).unwrapOrThrow();
+            }
+        } finally {
+            running.set(false);
+            changing.join();
+        }
+
+        assertThat(failure.get()).isNull();
+        resolver.state().committed().forEach(task -> resolver.state().forget(task.id()));
+        assertThat(resolver.resolveAndRemember(container(task("last").build())).unwrapOrThrow().ordered()).hasSize(1);
+        assertThat(resolver.state().committed()).hasSize(1);
 
     }
 
