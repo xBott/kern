@@ -61,10 +61,17 @@ public interface MutableGraph<N, E extends EndpointPair<N>> extends Graph<N, E> 
      * @param oldEdge edge to remove
      * @param newEdge edge to add
      * @return true if the old edge existed and was replaced
+     * @throws GraphSelfLoopException if the new edge is a self-loop and self-loops are disabled
+     * @throws GraphParallelEdgeException if the new edge has a parallel one and parallel edges are disabled
      */
     default boolean replaceEdge(E oldEdge, E newEdge) {
         if (!removeEdge(oldEdge)) return false;
-        addEdge(newEdge);
+        try {
+            addEdge(newEdge);
+        } catch (RuntimeException ex) {
+            addEdge(oldEdge);
+            throw ex;
+        }
         return true;
     }
 

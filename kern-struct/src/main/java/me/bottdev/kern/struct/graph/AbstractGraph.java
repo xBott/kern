@@ -166,11 +166,25 @@ public abstract class AbstractGraph<N, E extends EndpointPair<N>> implements Gra
         return Optional.empty();
     }
 
+    @Override
+    public boolean hasEdgeConnecting(N nodeU, N nodeV) {
+
+        Set<E> edgesU = incidentEdges(nodeU);
+        Set<E> edgesV = incidentEdges(nodeV);
+
+        for (E edge : edgesU.size() <= edgesV.size() ? edgesU : edgesV) {
+            if (edgeConnects(edge, nodeU, nodeV)) return true;
+        }
+
+        return false;
+    }
+
     private boolean edgeConnects(E edge, N from, N to) {
         if (edge.isDirected()) {
             return edge.nodeU().equals(from) && edge.nodeV().equals(to);
         } else {
-            return edge.hasEndpoint(from) && edge.hasEndpoint(to);
+            return edge.nodeU().equals(from) && edge.nodeV().equals(to)
+                    || edge.nodeU().equals(to) && edge.nodeV().equals(from);
         }
     }
 

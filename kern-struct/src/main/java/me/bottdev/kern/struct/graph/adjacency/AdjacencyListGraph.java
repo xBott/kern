@@ -164,10 +164,4 @@ public class AdjacencyListGraph<N, E extends EndpointPair<N>> extends AbstractGr
         sb.append('}');
         return sb.toString();
     }
-
-    @Override
-    public boolean hasEdgeConnecting(N nodeU, N nodeV) {
-        return false;
-    }
-
 }

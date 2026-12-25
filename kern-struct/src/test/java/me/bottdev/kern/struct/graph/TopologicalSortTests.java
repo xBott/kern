@@ -270,6 +270,7 @@ class TopologicalSortTests {
 
         Graph<String, Directed<String>> selfLoop =
                 new AdjacencyListGraphBuilder<String, Directed<String>>()
+                        .allowsSelfLoops(true)
                         .addNode("A")
                         .addEdge(
                                 EndpointPairs.directed("A", "A")

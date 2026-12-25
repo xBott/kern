@@ -34,7 +34,9 @@ public interface GraphBuilder<N, E extends EndpointPair<N>> {
     /// @return this builder
     GraphBuilder<N, E> addNode(N node);
 
-    /// Adds an edge to the graph being built.
+    /// Adds an edge to the graph being built. Equal edges are added once.
+    ///
+    /// Self-loops and parallel edges are checked when the graph is built.
     ///
     /// @param edge edge to add
     /// @return this builder

@@ -49,7 +49,7 @@ public class MutableAdjacencyListGraph<N, E extends EndpointPair<N>>
 
         if (nodeU.equals(nodeV) && !allowsSelfLoops())
             throw new GraphSelfLoopException("Edge \"" + nodeU + " -> " + nodeV + "\" is not allowed.");
-        if (hasEdgeConnecting(nodeU, nodeV) && !allowsParallelEdges())
+        if (!allowsParallelEdges() && hasEdgeConnecting(nodeU, nodeV))
             throw new GraphParallelEdgeException("Edge \"" + nodeU + " -> " + nodeV + "\" is not allowed.");
 
         addNode(nodeU);
@@ -123,7 +123,7 @@ public class MutableAdjacencyListGraph<N, E extends EndpointPair<N>>
             }
 
             virtualNeighbors.computeIfAbsent(nodeU, k -> new HashSet<>()).add(nodeV);
-            virtualNeighbors.computeIfAbsent(nodeV, k -> new HashSet<>()).add(nodeU);
+            if (!edge.isDirected()) virtualNeighbors.computeIfAbsent(nodeV, k -> new HashSet<>()).add(nodeU);
         }
 
     }

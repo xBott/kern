@@ -36,17 +36,12 @@ public class AdjacencyListGraphBuilder<N, E extends EndpointPair<N>>
         return this;
     }
 
-    private Map<N, Set<E>> buildAdjacencyMap() {
-        Map<N, Set<E>> map = new LinkedHashMap<>();
-
-        nodes.forEach(node -> map.put(node, new LinkedHashSet<>()));
-
-        edges.forEach(edge -> {
-            map.computeIfAbsent(edge.nodeU(), ignored -> new LinkedHashSet<>()).add(edge);
-            map.computeIfAbsent(edge.nodeV(), ignored -> new LinkedHashSet<>()).add(edge);
-        });
-
-        return map;
+    @Override
+    public MutableAdjacencyListGraph<N, E> mutable() {
+        MutableAdjacencyListGraph<N, E> graph = new MutableAdjacencyListGraph<>(propertyStore.copy(), new LinkedHashMap<>());
+        graph.addAllNodes(nodes);
+        edges.forEach(graph::addEdge);
+        return graph;
     }
 
     @Override
@@ -69,12 +64,7 @@ public class AdjacencyListGraphBuilder<N, E extends EndpointPair<N>>
 
     @Override
     public AdjacencyListGraph<N, E> immutable() {
-        return new AdjacencyListGraph<>(propertyStore, buildAdjacencyMap());
-    }
-
-    @Override
-    public MutableGraph<N, E> mutable() {
-        return new MutableAdjacencyListGraph<>(propertyStore, buildAdjacencyMap());
+        return new AdjacencyListGraph<>(propertyStore.copy(), mutable().adjacencyMap);
     }
 
 }
