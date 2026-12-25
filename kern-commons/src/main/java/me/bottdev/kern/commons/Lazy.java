@@ -28,8 +28,10 @@ public interface Lazy<T> {
         public T compute() {
             if (!initialized) {
                 synchronized (this) {
-                    value = supplier.get();
-                    initialized = true;
+                    if (!initialized) {
+                        value = supplier.get();
+                        initialized = true;
+                    }
                 }
             }
             return value;
