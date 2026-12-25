@@ -1,5 +1,6 @@
 package me.bottdev.kern.memory;
 
+import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
 import java.util.BitSet;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -39,7 +40,8 @@ public final class Slab {
         return idx;
     }
 
-    /// Releases the chunk by index.
+    /// Releases the chunk by index and fills it with zeros,
+    /// so that the next owner cannot read the data of the previous one.
     ///
     /// @throws IllegalArgumentException if index is out of bounds
     /// @throws IllegalStateException    if chunk is already released (double-free)
@@ -49,6 +51,7 @@ public final class Slab {
             throw new IllegalStateException(
                     "Double-free detected for chunk index " + index + " in slab " + this);
         }
+        MemorySegment.ofBuffer(slice(index)).fill((byte) 0);
         used.clear(index);
         usedCount.decrementAndGet();
     }
