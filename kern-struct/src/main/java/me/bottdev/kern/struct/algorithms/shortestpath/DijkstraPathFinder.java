@@ -5,6 +5,7 @@ import me.bottdev.kern.struct.paths.WeightedPath;
 
 import java.util.LinkedList;
 
+/// Finds the shortest path using Dijkstra's algorithm. Weights must not be negative.
 public class DijkstraPathFinder implements PathFinder {
 
     @Override
@@ -45,6 +46,9 @@ public class DijkstraPathFinder implements PathFinder {
             for (N neighbor : structure.neighbors(current)) {
 
                 double weight = structure.weightBetween(current, neighbor);
+                if (!(weight >= 0)) throw new IllegalArgumentException(
+                        "Weight between " + current + " and " + neighbor + " must not be negative or NaN: " + weight);
+
                 double updatedDistance = state.distance(current) + weight;
 
                 if (updatedDistance < state.distance(neighbor)) {

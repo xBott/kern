@@ -4,17 +4,20 @@ import java.util.*;
 
 public class DijkstraState<N> {
 
+    /// Keeps the distance the node had when it was queued, so the order of the queue never changes.
+    private record Entry<N>(N node, double distance) {}
+
     private final Map<N, Double> distances;
     private final Map<N, N> predecessors;
     private final Set<N> visited;
-    private final PriorityQueue<N> queue;
+    private final PriorityQueue<Entry<N>> queue;
 
     public DijkstraState(Map<N, Double> distances, Map<N, N> predecessors, Set<N> visited) {
         this.distances = distances;
         this.predecessors = predecessors;
         this.visited = visited;
         this.queue =  new PriorityQueue<>(
-                Comparator.comparingDouble(this::distance)
+                Comparator.comparingDouble(Entry::distance)
         );
     }
 
@@ -53,7 +56,7 @@ public class DijkstraState<N> {
     }
 
     public void enqueue(N node) {
-        queue.add(node);
+        queue.add(new Entry<>(node, distance(node)));
     }
 
     public boolean hasNext() {
@@ -61,7 +64,8 @@ public class DijkstraState<N> {
     }
 
     public N next() {
-        return queue.poll();
+        Entry<N> entry = queue.poll();
+        return entry == null ? null : entry.node();
     }
 
 }
