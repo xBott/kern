@@ -97,7 +97,7 @@ public class DijkstraPathFinderTest {
 
         GraphPathAdapter<String> adapter = new GraphPathAdapter<>(graph);
 
-        Path<String> path = dijkstra.find(adapter, start, end);
+        Path<String> path = dijkstra.find(adapter, start, end).orElseThrow();
 
         Assertions.assertNotNull(path, "Shortest path should not be null");
         Assertions.assertEquals(expectedPath, path.nodes(), "Shortest path should be equal to expected");

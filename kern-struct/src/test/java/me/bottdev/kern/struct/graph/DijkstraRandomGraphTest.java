@@ -7,6 +7,7 @@ import me.bottdev.kern.struct.paths.WeightedPath;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
+import java.util.Optional;
 import java.util.Random;
 
 import static org.assertj.core.api.Assertions.*;
@@ -46,9 +47,9 @@ class DijkstraRandomGraphTest {
                 }
             }
 
-            WeightedPath<Integer> path = finder.find(new GraphPathAdapter<>(builder.immutable()), 0, nodes - 1);
+            Optional<WeightedPath<Integer>> path = finder.find(new GraphPathAdapter<>(builder.immutable()), 0, nodes - 1);
 
-            assertThat(path.distance()).as("graph %d", run).isEqualTo(bellmanFord(weights, 0, nodes - 1));
+            assertThat(path.map(WeightedPath::distance).orElse(Double.POSITIVE_INFINITY)).as("graph %d", run).isEqualTo(bellmanFord(weights, 0, nodes - 1));
 
         }
 
@@ -63,6 +64,16 @@ class DijkstraRandomGraphTest {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> finder.find(new GraphPathAdapter<>(graph), "A", "B"))
                 .withMessageContaining("negative");
+    }
+
+    @Test
+    void find_unreachableTarget_returnsNothing() {
+        Graph<String, WeightedDirected<String>> graph = new AdjacencyListGraphBuilder<String, WeightedDirected<String>>()
+                .addEdge(EndpointPairs.weightedDirected("A", "B", 1))
+                .immutable();
+
+        assertThat(finder.find(new GraphPathAdapter<>(graph), "B", "A")).isEmpty();
+        assertThat(finder.find(new GraphPathAdapter<>(graph), "A", "missing")).isEmpty();
     }
 
 }

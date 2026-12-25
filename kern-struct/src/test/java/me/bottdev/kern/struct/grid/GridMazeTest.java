@@ -53,7 +53,7 @@ class GridMazeTest {
         GridPosition<Character> target = findCell(maze, 'E');
 
         Path<GridPosition<Character>> result =
-                new DijkstraPathFinder().find(adapter, start, target);
+                new DijkstraPathFinder().find(adapter, start, target).orElseThrow();
 
         assertNotNull(result);
         assertFalse(result.nodes().isEmpty());
@@ -74,7 +74,7 @@ class GridMazeTest {
         GridPosition<Character> target = findCell(maze, 'E');
 
         WeightedPath<GridPosition<Character>> result =
-                new DijkstraPathFinder().find(adapter, start, target);
+                new DijkstraPathFinder().find(adapter, start, target).orElseThrow();
 
         // S(1,1) -> (1,2) -> (1,3) -> (1,4) - нет, там стена (2,4)
         // единственный путь длиной 10 шагов:
@@ -95,7 +95,7 @@ class GridMazeTest {
         GridPosition<Character> target = findCell(maze, 'E');
 
         WeightedPath<GridPosition<Character>> result =
-                new DijkstraPathFinder().find(adapter, start, target);
+                new DijkstraPathFinder().find(adapter, start, target).orElseThrow();
 
         result.nodes().forEach(node ->
                 assertNotEquals(W, node.value(),
@@ -116,7 +116,7 @@ class GridMazeTest {
         GridPosition<Character> target = findCell(maze, 'E');
 
         WeightedPath<GridPosition<Character>> result =
-                new DijkstraPathFinder().find(adapter, start, target);
+                new DijkstraPathFinder().find(adapter, start, target).orElseThrow();
 
         // каждый следующий узел - сосед предыдущего (расстояние ровно 1 по row или column)
         var nodes = result.nodes();

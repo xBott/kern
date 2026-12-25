@@ -4,12 +4,14 @@ import me.bottdev.kern.struct.PathStructure;
 import me.bottdev.kern.struct.paths.WeightedPath;
 
 import java.util.LinkedList;
+import java.util.List;
+import java.util.Optional;
 
 /// Finds the shortest path using Dijkstra's algorithm. Weights must not be negative.
 public class DijkstraPathFinder implements PathFinder {
 
     @Override
-    public <N, T extends PathStructure<N>> WeightedPath<N> find(T structure, N start, N target) {
+    public <N, T extends PathStructure<N>> Optional<WeightedPath<N>> find(T structure, N start, N target) {
 
         DijkstraState<N> state = initialize(start);
 
@@ -63,16 +65,17 @@ public class DijkstraPathFinder implements PathFinder {
 
     }
 
-    private <N> WeightedPath<N> buildResult(DijkstraState<N> state, N start, N target) {
+    private <N> Optional<WeightedPath<N>> buildResult(DijkstraState<N> state, N start, N target) {
 
         double distance = state.distance(target);
+        if (distance == Double.POSITIVE_INFINITY) return Optional.empty();
         LinkedList<N> path = new LinkedList<>();
 
         for (N at = target; at != null; at = state.predecessor(at)) {
             path.addFirst(at);
         }
 
-        return new WeightedPath<>(start, target, distance, path);
+        return Optional.of(new WeightedPath<>(start, target, distance, List.copyOf(path)));
     }
 
 }
