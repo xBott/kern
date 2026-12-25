@@ -110,6 +110,11 @@ subprojects {
         dependsOn(checkCredentials)
     }
 
+    // Parent folders such as kern-meta have no code of their own.
+    if (childProjects.isNotEmpty()) {
+        tasks.withType<AbstractPublishToMaven>().configureEach { enabled = false }
+    }
+
     if (!version.toString().endsWith("-SNAPSHOT")) {
         configure<SigningExtension> {
             useGpgCmd()
