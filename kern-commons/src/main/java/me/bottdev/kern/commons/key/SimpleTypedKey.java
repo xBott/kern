@@ -2,6 +2,7 @@ package me.bottdev.kern.commons.key;
 
 import com.google.common.collect.Interner;
 import com.google.common.collect.Interners;
+import com.google.common.primitives.Primitives;
 import lombok.NonNull;
 
 import java.util.Objects;
@@ -47,9 +48,11 @@ public record SimpleTypedKey<T>(Class<T> type, String qualifier) implements Type
 
     @Override
     public T cast(Object object) {
-        if (!type.isInstance(object))
+        // An object is never an instance of a primitive type, so `int` accepts `Integer`.
+        Class<T> objectType = Primitives.wrap(type);
+        if (!objectType.isInstance(object))
             throw new ClassCastException(object.getClass() + " can't be casted to " + type + " using TypedKey.");
-        return type.cast(object);
+        return objectType.cast(object);
     }
 
 }
