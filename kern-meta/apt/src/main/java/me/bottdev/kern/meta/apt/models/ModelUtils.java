@@ -111,7 +111,7 @@ public final class ModelUtils {
                     AnnotationValue defaultValue = method.getDefaultValue();
                     Optional<AnnotationValueModel> defaultModel = defaultValue == null
                             ? Optional.empty()
-                            : Optional.of(AptAnnotationReader.readValue(defaultValue));
+                            : Optional.of(AptAnnotationReader.readValue(method.getReturnType(), defaultValue));
 
                     return (AnnotationElementModel) new AptAnnotationElementModel(
                             new AptElementHandle(annotationType),

@@ -26,8 +26,7 @@ public class AptLogger implements Logger {
 
     @Override
     public void message(MessageType type, String message) {
-        int prev = count(type);
-        counts.put(type, prev + 1);
+        counts.merge(type, 1, Integer::sum);
         switch (type) {
             case INFO -> messager.printMessage(Diagnostic.Kind.NOTE, message);
             case WARN -> messager.printMessage(Diagnostic.Kind.WARNING, message);
@@ -44,6 +43,8 @@ public class AptLogger implements Logger {
             Object raw = handle.raw();
 
             if (raw instanceof Element element) {
+
+                counts.merge(type, 1, Integer::sum);
 
                 switch (type) {
                     case INFO -> messager.printMessage(Diagnostic.Kind.NOTE, message, element);

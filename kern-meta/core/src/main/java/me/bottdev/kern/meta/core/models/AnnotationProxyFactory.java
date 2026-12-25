@@ -50,8 +50,16 @@ public final class AnnotationProxyFactory {
     }
 
     private static Class<?> resolveClass(TypeRef ref) {
+        String name = ref.qualifiedName();
+        if (name.endsWith("[]")) {
+            return resolveClass(TypeRef.of(name.substring(0, name.length() - 2))).arrayType();
+        }
+
+        Class<?> primitive = Class.forPrimitiveName(name);
+        if (primitive != null) return primitive;
+
         try {
-            return Class.forName(ref.qualifiedName());
+            return Class.forName(name);
         } catch (ClassNotFoundException e) {
             throw new UnsupportedOperationException(
                     "атрибут-Class '" + ref.qualifiedName() + "' недоступен как java.lang.Class во время "
