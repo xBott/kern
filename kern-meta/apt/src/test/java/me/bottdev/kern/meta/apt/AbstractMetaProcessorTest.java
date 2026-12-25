@@ -4,95 +4,13 @@ import me.bottdev.kern.meta.core.configuration.ProcessorConfigurationBuilder;
 import me.bottdev.kern.meta.core.models.ModelKind;
 import me.bottdev.kern.meta.core.models.TypeRef;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import javax.annotation.processing.RoundEnvironment;
-import javax.lang.model.element.TypeElement;
-import javax.tools.*;
-import java.io.IOException;
-import java.io.Writer;
-import java.net.URI;
-import java.nio.file.Path;
-import java.util.*;
-import java.util.function.BiConsumer;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-public class AbstractMetaProcessorTest {
-
-    public @interface Marker {}
-
-    public @interface TypeHolder {
-        Class<?> value() default Object.class;
-        Class<?>[] many() default {};
-    }
-
-    /// Processor that also generates `generated.Late` in the first round if `generateLate` is set.
-    private static final class TestProcessor extends AbstractMetaProcessor {
-
-        private final BiConsumer<TestProcessor, ProcessorConfigurationBuilder> configuration;
-        private final List<String> seen = new ArrayList<>();
-        private boolean generateLate;
-
-        private TestProcessor(BiConsumer<TestProcessor, ProcessorConfigurationBuilder> configuration) {
-            this.configuration = configuration;
-        }
-
-        @Override
-        protected void configure(ProcessorConfigurationBuilder builder) {
-            configuration.accept(this, builder);
-        }
-
-        @Override
-        public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment roundEnv) {
-            boolean claimed = super.process(annotations, roundEnv);
-            if (generateLate) {
-                generateLate = false;
-                try (Writer writer = filer().createSourceFile("generated.Late").openWriter()) {
-                    writer.write("package generated; public class Late {}");
-                } catch (IOException ex) {
-                    throw new IllegalStateException(ex);
-                }
-            }
-            return claimed;
-        }
-
-    }
-
-    private record Compilation(boolean success, List<String> errors) {}
-
-    @TempDir
-    private Path output;
-
-    private Compilation compile(TestProcessor processor, String source) {
-
-        JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
-        DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
-        JavaFileObject file = new SimpleJavaFileObject(URI.create("string:///test/Sample.java"), JavaFileObject.Kind.SOURCE) {
-            @Override
-            public CharSequence getCharContent(boolean ignoreEncodingErrors) {
-                return """
-                        package test;
-                        import me.bottdev.kern.meta.apt.AbstractMetaProcessorTest.*;
-                        """ + source;
-            }
-        };
-
-        JavaCompiler.CompilationTask task = compiler.getTask(
-                null, null, diagnostics,
-                List.of("-classpath", System.getProperty("java.class.path"), "-d", output.toString()),
-                null, List.of(file)
-        );
-        task.setProcessors(List.of(processor));
-
-        boolean success = task.call();
-        List<String> errors = diagnostics.getDiagnostics().stream()
-                .filter(diagnostic -> diagnostic.getKind() == Diagnostic.Kind.ERROR)
-                .map(diagnostic -> diagnostic.getMessage(Locale.ROOT))
-                .toList();
-
-        return new Compilation(success, errors);
-    }
+class AbstractMetaProcessorTest extends CompilerTest {
 
     @Test
     void methodsWithSameName_areAllProcessed() {
