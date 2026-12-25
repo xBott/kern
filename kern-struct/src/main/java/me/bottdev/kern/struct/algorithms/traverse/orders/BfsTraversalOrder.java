@@ -3,10 +3,10 @@ package me.bottdev.kern.struct.algorithms.traverse.orders;
 import me.bottdev.kern.struct.NeighborProvider;
 import me.bottdev.kern.struct.algorithms.traverse.TraversalIterator;
 import me.bottdev.kern.struct.algorithms.traverse.TraversalOrder;
-import me.bottdev.kern.struct.algorithms.traverse.TraversalStep;
 
 import java.util.*;
 
+/// Breadth-first order: nodes closer to the start come first.
 public class BfsTraversalOrder implements TraversalOrder {
 
     @Override
@@ -22,22 +22,25 @@ public class BfsTraversalOrder implements TraversalOrder {
 
         private final T structure;
         private final boolean allowDuplicates;
-
-        private final Queue<BfsStep> queue = new ArrayDeque<>();
+        private final Deque<BfsStep> queue = new ArrayDeque<>();
         private final Set<N> discovered = new HashSet<>();
         private final Set<N> visited = new HashSet<>();
 
-        private boolean stopped = false;
+        private BfsStep current;
+        /// Whether the neighbors of the current step are not queued yet. They are queued only when
+        /// the next step is needed, so that the caller can skip them.
+        private boolean pending;
 
         BfsIterator(T structure, N start, boolean allowDuplicates) {
             this.structure = structure;
             this.allowDuplicates = allowDuplicates;
-            enqueue(start, null, 0);
+            discovered.add(start);
+            queue.add(new BfsStep(start, null, 0));
         }
 
         @Override
         public boolean hasNext() {
-            if (stopped) return false;
+            expand();
             return !queue.isEmpty();
         }
 
@@ -45,66 +48,59 @@ public class BfsTraversalOrder implements TraversalOrder {
         public BfsStep next() {
             if (!hasNext()) throw new NoSuchElementException();
 
-            BfsStep current = queue.poll();
-            visited.add(current.node);
-
-            pushChildren(current);
+            current = queue.poll();
+            visited.add(current.node());
+            pending = true;
 
             return current;
         }
 
-        private void pushChildren(BfsStep step) {
-            N parent = step.node();
-            for (N neighbor : structure.neighbors(parent)) {
-                if (allowDuplicates || discovered.add(neighbor)) {
-                    enqueue(neighbor, parent, step.depth() + 1);
+        private void expand() {
+            if (!pending) return;
+            pending = false;
+
+            for (N neighbor : structure.neighbors(current.node())) {
+                if (discovered.add(neighbor) || allowDuplicates) {
+                    queue.add(new BfsStep(neighbor, current, current.depth() + 1));
                 }
             }
         }
 
-        private void enqueue(N node, N parent, int depth) {
-            discovered.add(node);
-            queue.add(new BfsStep(node, parent, depth));
+        private void skip(BfsStep step) {
+
+            if (step != current) return;
+            pending = false;
+
+            // The neighbors are already queued if hasNext() was called after the step.
+            queue.removeIf(queued -> {
+                if (queued.origin != step) return false;
+                if (!visited.contains(queued.node())) discovered.remove(queued.node());
+                return true;
+            });
         }
 
-        private class BfsStep implements TraversalStep<N, T> {
+        private class BfsStep extends AbstractTraversalStep<N, T> {
 
-            private final N node;
-            private final N parent;
-            private final int depth;
-            private Set<N> visitedView;
+            private final BfsStep origin;
 
-            BfsStep(N node, N parent, int depth) {
-                this.node   = node;
-                this.parent = parent;
-                this.depth  = depth;
+            BfsStep(N node, BfsStep origin, int depth) {
+                super(structure, visited, node, origin == null ? null : origin.node(), depth);
+                this.origin = origin;
             }
 
             @Override
-            public N node() { return node; }
-
-            @Override
-            public int depth() { return depth; }
-
-            @Override
-            public Optional<N> parent() { return Optional.ofNullable(parent); }
-
-            @Override
-            public Set<N> visited() {
-                if (visitedView == null) {
-                    visitedView = Collections.unmodifiableSet(visited);
-                }
-                return visitedView;
+            public void skipSubtree() {
+                skip(this);
             }
-
-            @Override
-            public T structure() { return structure; }
 
             @Override
             public void stop() {
-                BfsIterator.this.stopped = true;
                 queue.clear();
+                pending = false;
             }
+
         }
+
     }
+
 }
