@@ -11,15 +11,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 /// Implementation of [DataBuffer] on a single chunk of [Slab].
 ///
 /// Lifecycle is controlled by counting references: when refCount == 0
-/// chunk is automatically released to the pool using [DataBufferPool#recycle].
+/// chunk is automatically returned to its owner using the callback passed to the constructor.
 ///
 /// **NOT Thread-safe** on the level of reading/writing. Synchronization is on the level of calling code.
 public final class SlabDataBuffer implements DataBuffer {
 
     private final ByteBuffer buffer;
-    private final Slab slab;
     private final int chunkIndex;
     private final DataBufferPool pool;
+    private final Runnable onRelease;
 
     private final AtomicInteger refCount = new AtomicInteger(1);
 
@@ -28,20 +28,25 @@ public final class SlabDataBuffer implements DataBuffer {
     private final SlabDataBuffer parent;
 
     /// Constructor for root buffer
-    public SlabDataBuffer(ByteBuffer buffer, Slab slab, int chunkIndex, DataBufferPool pool) {
+    ///
+    /// @param buffer     memory of the chunk
+    /// @param chunkIndex index of the chunk, used for debug
+    /// @param pool       pool used by [#copy()]
+    /// @param onRelease  returns the chunk to its owner, called once when refCount reaches 0
+    public SlabDataBuffer(ByteBuffer buffer, int chunkIndex, DataBufferPool pool, Runnable onRelease) {
         this.buffer = buffer.order(ByteOrder.BIG_ENDIAN);
-        this.slab = slab;
         this.chunkIndex = chunkIndex;
         this.pool = pool;
+        this.onRelease = onRelease;
         this.parent = null;
     }
 
     /// Constructor for slice.
     private SlabDataBuffer(ByteBuffer buffer, SlabDataBuffer parent) {
         this.buffer = buffer.order(ByteOrder.BIG_ENDIAN);
-        this.slab = parent.slab;
         this.chunkIndex = parent.chunkIndex;
         this.pool = parent.pool;
+        this.onRelease = parent.onRelease;
         this.parent = parent;
         parent.retain();
     }
@@ -175,7 +180,7 @@ public final class SlabDataBuffer implements DataBuffer {
             if (parent != null) {
                 parent.release();
             } else {
-                pool.recycle(this);
+                onRelease.run();
             }
             return true;
         }
@@ -185,11 +190,9 @@ public final class SlabDataBuffer implements DataBuffer {
     @Override public boolean isReleased() { return refCount.get() == 0; }
     @Override public int     refCount()   { return refCount.get();       }
 
-    public Slab slab() { return slab; }
-    public int chunkIndex() { return chunkIndex; }
-
     private void checkNotReleased() {
         if (isReleased()) throw new IllegalStateException("Buffer already released: " + this);
+        if (parent != null) parent.checkNotReleased();
     }
 
     @Override

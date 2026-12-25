@@ -6,8 +6,8 @@ import java.io.Closeable;
 ///
 /// Implementations must be thread-safe.
 ///
-/// Do not call `release` directly — use [DataBuffer#release()].
-/// Buffer will be automatically returned to the pool, when its reference counter reaches 0.
+/// Buffers are returned to the pool only through [DataBuffer#release()],
+/// when their reference counter reaches 0.
 public interface DataBufferPool extends Closeable {
 
     /// Allocates a data buffer with capacity at least `minCapacity` bytes.
@@ -16,12 +16,9 @@ public interface DataBufferPool extends Closeable {
     /// @param minCapacity minimal required capacity in bytes (> 0)
     /// @return buffer with refCount == 1
     /// @throws IllegalArgumentException if `minCapacity <= 0`
-    /// @throws OutOfMemoryError         if pool is exhausted and additional memory is not available
+    /// @throws OutOfMemoryError         if pool is exhausted and additional memory is not available,
+    ///                                  or would exceed the memory limit of the pool
     DataBuffer allocate(int minCapacity);
-
-    /// Returns a buffer to the pool. Called automatically from [DataBuffer#release()].
-    /// Direct call is allowed only in implementations of the buffer itself.
-    void recycle(DataBuffer buffer);
 
     /// Total volume of memory, reserved by pool (bytes).
     long totalMemory();

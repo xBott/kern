@@ -79,7 +79,24 @@ public interface DataBuffer {
 
     /// Provides a direct access to [ByteBuffer].
     /// Change of position/limit of returned object does not affect the internal state.
+    ///
+    /// The view shares memory with this buffer and must not be used after [#release()]:
+    /// Java cannot revoke it, so it would read and change the data of the next owner of the memory.
+    /// Use [#copyToByteBuffer()] if the data has to outlive this buffer.
     ByteBuffer asByteBuffer();
+
+    /// Copies the bytes between position and limit to a new heap [ByteBuffer].
+    /// The copy does not share memory with this buffer and stays valid after [#release()].
+    /// Position and limit of this buffer are not changed.
+    ///
+    /// @return independent copy with position=0 and limit=[#readableBytes()]
+    default ByteBuffer copyToByteBuffer() {
+        ByteBuffer view = asByteBuffer();
+        return ByteBuffer.allocate(view.remaining())
+                .order(view.order())
+                .put(view)
+                .flip();
+    }
 
 
     /// Increment reference counter. Returns `this` for convenience.

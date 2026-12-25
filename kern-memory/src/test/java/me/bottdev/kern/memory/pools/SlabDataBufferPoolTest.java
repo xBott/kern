@@ -135,47 +135,19 @@ class SlabDataBufferPoolTest {
         }
 
         @Test
-        void recycle_unknownBufferType_throws() {
-            DataBuffer foreign = new DataBuffer() {
-                @Override public int readableBytes() { return 0; }
-                @Override public int writableBytes() { return 0; }
-                @Override public int capacity() { return 0; }
-                @Override public byte readByte() { return 0; }
-                @Override public short readShort() { return 0; }
-                @Override public int readInt() { return 0; }
-                @Override public long readLong() { return 0; }
-                @Override public void readBytes(byte[] dst) {}
-                @Override public void readBytes(byte[] dst, int offset, int length) {}
-                @Override public DataBuffer writeByte(byte value) { return this; }
-                @Override public DataBuffer writeShort(short value) { return this; }
-                @Override public DataBuffer writeInt(int value) { return this; }
-                @Override public DataBuffer writeLong(long value) { return this; }
-                @Override public DataBuffer writeBytes(byte[] src) { return this; }
-                @Override public DataBuffer writeBytes(byte[] src, int offset, int length) { return this; }
-                @Override public byte getByte(int index) { return 0; }
-                @Override public short getShort(int index) { return 0; }
-                @Override public int getInt(int index) { return 0; }
-                @Override public long getLong(int index) { return 0; }
-                @Override public void setByte(int index, byte value) {}
-                @Override public void setShort(int index, short value) {}
-                @Override public void setInt(int index, int value) {}
-                @Override public void setLong(int index, long value) {}
-                @Override public int position() { return 0; }
-                @Override public DataBuffer position(int p) { return this; }
-                @Override public DataBuffer clear() { return this; }
-                @Override public DataBuffer flip() { return this; }
-                @Override public DataBuffer slice(int index, int length) { return this; }
-                @Override public DataBuffer copy() { return this; }
-                @Override public java.nio.ByteBuffer asByteBuffer() { return java.nio.ByteBuffer.allocate(0); }
-                @Override public DataBuffer retain() { return this; }
-                @Override public boolean release() { return true; }
-                @Override public boolean isReleased() { return false; }
-                @Override public int refCount() { return 1; }
-            };
+        void release_clearsData_beforeReuse() {
+            for (boolean direct : new boolean[]{false, true}) {
+                SlabDataBufferPool single = SlabDataBufferPool.builder().addTier(64, 1).direct(direct).build();
+                DataBuffer first = single.allocate(64);
+                byte[] secret = new byte[64];
+                java.util.Arrays.fill(secret, (byte) 7);
+                first.writeBytes(secret);
+                first.release();
 
-            assertThatIllegalArgumentException()
-                    .isThrownBy(() -> pool.recycle(foreign))
-                    .withMessageContaining("Unknown buffer type");
+                byte[] seen = new byte[64];
+                single.allocate(64).readBytes(seen);
+                assertThat(seen).containsOnly(0);
+            }
         }
     }
 
@@ -204,6 +176,27 @@ class SlabDataBufferPoolTest {
             for (DataBuffer b : buffers) b.release();
 
             assertThat(pool.activeBuffers()).isZero();
+        }
+
+        @Test
+        void allocate_overMemoryLimit_throws_untilBufferIsReleased() {
+            // room for the first slabs of both tiers and one more slab of 128 bytes
+            SlabDataBufferPool limited = SlabDataBufferPool.builder()
+                    .addTier(64, 2)
+                    .addTier(256, 1)
+                    .maxMemory(128 + 256 + 128)
+                    .build();
+            DataBuffer[] buffers = new DataBuffer[4];
+            for (int i = 0; i < 4; i++) buffers[i] = limited.allocate(64);
+
+            assertThatExceptionOfType(OutOfMemoryError.class)
+                    .isThrownBy(() -> limited.allocate(64))
+                    .withMessageContaining("memory limit");
+            assertThat(limited.totalMemory()).isEqualTo(512);
+            assertThat(limited.activeBuffers()).isEqualTo(4);
+
+            buffers[0].release();
+            assertThatCode(() -> limited.allocate(64)).doesNotThrowAnyException();
         }
     }
 
@@ -293,6 +286,19 @@ class SlabDataBufferPoolTest {
             assertThat(buf.capacity()).isEqualTo(64);
             buf.release();
             unordered.close();
+        }
+
+        @Test
+        void build_withMaxMemoryBelowInitialSize_throws() {
+            assertThatIllegalStateException()
+                    .isThrownBy(() -> SlabDataBufferPool.builder().addTier(64, 4).maxMemory(255).build())
+                    .withMessageContaining("smaller than the initial size");
+        }
+
+        @Test
+        void addTier_sizeOverflow_throws() {
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> SlabDataBufferPool.builder().addTier(1 << 20, 1 << 12));
         }
 
         @Test

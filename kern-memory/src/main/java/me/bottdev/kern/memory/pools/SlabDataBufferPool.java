@@ -8,12 +8,14 @@ import me.bottdev.kern.memory.buffers.SlabDataBuffer;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /// A multi-level buffer pool based on [Slab].
 ///
 /// Supports multiple ‘layers’ with different chunk sizes (e.g. 64, 256, 1024, 4096 bytes).
 /// When a buffer is requested, the layer with the smallest suitable chunkSize is selected.
-/// If all slabs in a layer are full, a new slab is created automatically.
+/// If all slabs in a layer are full, a new slab is created automatically,
+/// until the pool reaches its memory limit (see [Builder#maxMemory(long)]).
 ///
 /// **Thread-safe.**
 ///
@@ -28,6 +30,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 ///         .build();
 /// ```
 public final class SlabDataBufferPool implements DataBufferPool {
+
+    /// Memory limit of a pool in bytes, used if [Builder#maxMemory(long)] is not called: 64 MB.
+    public static final long DEFAULT_MAX_MEMORY = 64L * 1024 * 1024;
 
     /// One level: set of slabs with the same chunkSize.
     private static final class Tier {
@@ -44,8 +49,12 @@ public final class SlabDataBufferPool implements DataBufferPool {
             this.slabs = new Slab[]{ newSlab() };
         }
 
+        int slabBytes() {
+            return chunkSize * slabChunks;
+        }
+
         private Slab newSlab() {
-            int bytes = chunkSize * slabChunks;
+            int bytes = slabBytes();
             ByteBuffer mem = direct
                     ? ByteBuffer.allocateDirect(bytes)
                     : ByteBuffer.allocate(bytes);
@@ -56,22 +65,22 @@ public final class SlabDataBufferPool implements DataBufferPool {
         /// If all slabs are occupied - creates a new slab.
         ///
         /// @return [SlabDataBuffer] with refCount == 1
-        synchronized SlabDataBuffer allocate(DataBufferPool pool) {
+        synchronized SlabDataBuffer allocate(SlabDataBufferPool pool) {
 
             for (Slab slab : slabs) {
                 int index = slab.allocateIndex();
                 if (index >= 0) {
-                    return new SlabDataBuffer(slab.slice(index), slab, index, pool);
+                    return pool.createBuffer(slab, index);
                 }
             }
 
-            Slab fresh = newSlab();
+            Slab fresh = pool.growBy(this);
             Slab[] grown = Arrays.copyOf(slabs, slabs.length + 1);
             grown[grown.length - 1] = fresh;
             slabs = grown;
 
             int idx = fresh.allocateIndex();
-            return new SlabDataBuffer(fresh.slice(idx), fresh, idx, pool);
+            return pool.createBuffer(fresh, idx);
         }
 
         /// Total capacity of the tier in bytes.
@@ -98,10 +107,39 @@ public final class SlabDataBufferPool implements DataBufferPool {
 
     private final Tier[]   tiers;     // sorted by chunk size
     private final AtomicInteger activeBufferCount = new AtomicInteger(0);
+    private final AtomicLong reservedMemory;
+    private final long maxMemory;
     private volatile boolean closed = false;
 
-    private SlabDataBufferPool(Tier[] tiers) {
+    private SlabDataBufferPool(Tier[] tiers, long initialMemory, long maxMemory) {
         this.tiers = tiers;
+        this.reservedMemory = new AtomicLong(initialMemory);
+        this.maxMemory = maxMemory;
+    }
+
+    private SlabDataBuffer createBuffer(Slab slab, int index) {
+        return new SlabDataBuffer(slab.slice(index), index, this, () -> {
+            slab.free(index);
+            activeBufferCount.decrementAndGet();
+        });
+    }
+
+    /// Creates a new slab for the tier if it fits into the memory limit shared by all tiers.
+    private Slab growBy(Tier tier) {
+        int bytes = tier.slabBytes();
+        long reserved = reservedMemory.getAndUpdate(r -> r + bytes <= maxMemory ? r + bytes : r);
+        if (reserved + bytes > maxMemory) {
+            throw new OutOfMemoryError(
+                    "Pool memory limit of " + maxMemory + " bytes reached: "
+                            + "no free chunks of " + tier.chunkSize + " bytes. "
+                            + "Release unused buffers or increase maxMemory.");
+        }
+        try {
+            return tier.newSlab();
+        } catch (Throwable t) {
+            reservedMemory.addAndGet(-bytes);
+            throw t;
+        }
     }
 
     @Override
@@ -113,15 +151,6 @@ public final class SlabDataBufferPool implements DataBufferPool {
         SlabDataBuffer buf = tier.allocate(this);
         activeBufferCount.incrementAndGet();
         return buf;
-    }
-
-    @Override
-    public void recycle(DataBuffer buffer) {
-        if (!(buffer instanceof SlabDataBuffer slab)) {
-            throw new IllegalArgumentException("Unknown buffer type: " + buffer.getClass());
-        }
-        slab.slab().free(slab.chunkIndex());
-        activeBufferCount.decrementAndGet();
     }
 
     @Override
@@ -174,6 +203,7 @@ public final class SlabDataBufferPool implements DataBufferPool {
 
         private final java.util.List<TierSpec> specs = new java.util.ArrayList<>();
         private boolean direct = false;
+        private long maxMemory = -1;
 
         /// Adds a tier with specified chunk size and amount of chunks in every slab.
         ///
@@ -182,6 +212,9 @@ public final class SlabDataBufferPool implements DataBufferPool {
         public Builder addTier(int chunkSize, int slabChunks) {
             if (chunkSize <= 0)  throw new IllegalArgumentException("chunkSize must be > 0");
             if (slabChunks <= 0) throw new IllegalArgumentException("slabChunks must be > 0");
+            if ((long) chunkSize * slabChunks > Integer.MAX_VALUE) {
+                throw new IllegalArgumentException("chunkSize * slabChunks must not exceed " + Integer.MAX_VALUE);
+            }
             specs.add(new TierSpec(chunkSize, slabChunks));
             return this;
         }
@@ -190,6 +223,18 @@ public final class SlabDataBufferPool implements DataBufferPool {
         /// By default `false`.
         public Builder direct(boolean direct) {
             this.direct = direct;
+            return this;
+        }
+
+        /// Limits total memory of the pool. When it is reached, [SlabDataBufferPool#allocate(int)] throws
+        /// [OutOfMemoryError] until some buffers of the required tier are released.
+        ///
+        /// By default [SlabDataBufferPool#DEFAULT_MAX_MEMORY], or the initial size of the pool if it is bigger.
+        ///
+        /// @param maxMemory limit in bytes, not smaller than the initial size of the pool
+        public Builder maxMemory(long maxMemory) {
+            if (maxMemory <= 0) throw new IllegalArgumentException("maxMemory must be > 0");
+            this.maxMemory = maxMemory;
             return this;
         }
 
@@ -205,12 +250,21 @@ public final class SlabDataBufferPool implements DataBufferPool {
                 }
             }
 
+            long initialMemory = specs.stream()
+                    .mapToLong(s -> (long) s.chunkSize() * s.slabChunks())
+                    .sum();
+            if (maxMemory > 0 && maxMemory < initialMemory) {
+                throw new IllegalStateException("maxMemory " + maxMemory
+                        + " is smaller than the initial size of the pool " + initialMemory);
+            }
+            long limit = maxMemory > 0 ? maxMemory : Math.max(DEFAULT_MAX_MEMORY, initialMemory);
+
             final boolean d = direct;
             Tier[] tiers = specs.stream()
                     .map(s -> new Tier(s.chunkSize(), s.slabChunks(), d))
                     .toArray(Tier[]::new);
 
-            return new SlabDataBufferPool(tiers);
+            return new SlabDataBufferPool(tiers, initialMemory, limit);
         }
     }
 

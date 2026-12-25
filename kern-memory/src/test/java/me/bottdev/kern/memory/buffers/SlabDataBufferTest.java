@@ -23,10 +23,7 @@ class SlabDataBufferTest {
         return new DataBufferPool() {
             @Override public DataBuffer allocate(int minCapacity) {
                 int idx = slab.allocateIndex();
-                return new SlabDataBuffer(slab.slice(idx), slab, idx, this);
-            }
-            @Override public void recycle(DataBuffer buf) {
-                slab.free(((SlabDataBuffer) buf).chunkIndex());
+                return new SlabDataBuffer(slab.slice(idx), idx, this, () -> slab.free(idx));
             }
             @Override public long totalMemory()  { return 0; }
             @Override public long usedMemory()   { return 0; }
@@ -40,7 +37,7 @@ class SlabDataBufferTest {
         slab = new Slab(ByteBuffer.allocate(CHUNK_SIZE * 4), CHUNK_SIZE);
         DataBufferPool pool = stubPool(slab);
         int index = slab.allocateIndex();
-        buffer = new SlabDataBuffer(slab.slice(index), slab, index, pool);
+        buffer = new SlabDataBuffer(slab.slice(index), index, pool, () -> slab.free(index));
     }
 
     @Test
@@ -192,8 +189,33 @@ class SlabDataBufferTest {
         assertThat(buffer.position()).isEqualTo(4);
     }
 
+    @Test
+    void copyToByteBuffer_staysValidAfterRelease() {
+        buffer.writeInt(42).writeInt(43);
+        buffer.flip();
+        buffer.readInt();
+
+        ByteBuffer copy = buffer.copyToByteBuffer();
+        assertThat(buffer.readableBytes()).isEqualTo(4);
+        buffer.release();
+
+        assertThat(copy.remaining()).isEqualTo(4);
+        assertThat(copy.getInt()).isEqualTo(43);
+    }
+
     @Nested
     class SliceTests {
+
+        @Test
+        void slice_afterParentFullyReleased_throws() {
+            DataBuffer slice = buffer.slice(0, 8);
+            buffer.release();
+            assertThat(slice.getByte(0)).isZero();
+
+            buffer.release();
+
+            assertThatIllegalStateException().isThrownBy(() -> slice.getByte(0));
+        }
 
         @Test
         void slice_sharesMemory_withParent() {
