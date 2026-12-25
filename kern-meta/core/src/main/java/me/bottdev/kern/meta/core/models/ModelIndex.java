@@ -22,7 +22,7 @@ public final class ModelIndex<M extends Model> {
 
     public Optional<M> resolve(ModelRef<M> ref) {
         if (ref.kind() != kind) {
-            throw new IllegalArgumentException("ModelIndex<" + kind + "> получил ModelRef другого вида: " + ref.kind());
+            throw new IllegalArgumentException("Index of " + kind + " models cannot resolve a reference to " + ref.kind());
         }
         return Optional.ofNullable(byKey.get(ref.type().qualifiedName()));
     }

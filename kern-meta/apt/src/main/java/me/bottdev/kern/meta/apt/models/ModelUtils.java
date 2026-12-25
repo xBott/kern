@@ -10,8 +10,12 @@ import me.bottdev.kern.meta.core.models.variable.EnumConstantModel;
 import me.bottdev.kern.meta.core.models.variable.RecordComponentModel;
 
 import javax.lang.model.element.*;
+import javax.lang.model.type.DeclaredType;
 import javax.lang.model.util.ElementFilter;
+import java.lang.annotation.Inherited;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -58,8 +62,22 @@ public final class ModelUtils {
         };
     }
 
+    /// Reads the annotations of the element, including those a class gets from its superclasses
+    /// through [Inherited].
     public static List<AnnotationModel> readAnnotations(Element element) {
-        return element.getAnnotationMirrors().stream()
+        Map<Element, AnnotationMirror> mirrors = new LinkedHashMap<>();
+        element.getAnnotationMirrors().forEach(mirror -> mirrors.put(mirror.getAnnotationType().asElement(), mirror));
+
+        Element current = element;
+        while (current instanceof TypeElement type && type.getSuperclass() instanceof DeclaredType superclass) {
+            current = superclass.asElement();
+            for (AnnotationMirror mirror : current.getAnnotationMirrors()) {
+                Element annotationType = mirror.getAnnotationType().asElement();
+                if (annotationType.getAnnotation(Inherited.class) != null) mirrors.putIfAbsent(annotationType, mirror);
+            }
+        }
+
+        return mirrors.values().stream()
                 .map(AptAnnotationReader::read)
                 .toList();
     }

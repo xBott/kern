@@ -8,6 +8,7 @@ import me.bottdev.kern.meta.core.models.TypeRef;
 import javax.lang.model.element.*;
 import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.SimpleAnnotationValueVisitor14;
 import java.util.LinkedHashMap;
@@ -16,7 +17,13 @@ import java.util.Map;
 
 public final class AptAnnotationReader {
 
+    /// Reads an annotation with its explicitly written values.
+    ///
+    /// @throws DeferException if the annotation refers to a type that is not resolved yet
     public static AnnotationModel read(AnnotationMirror mirror) {
+        if (mirror.getAnnotationType().getKind() == TypeKind.ERROR) throw new DeferException(
+                "Annotation " + mirror.getAnnotationType() + " is not resolved yet. Probably, it was not generated in this round.");
+
         TypeElement annotationType = (TypeElement) mirror.getAnnotationType().asElement();
 
         Map<String, AnnotationValueModel> values = new LinkedHashMap<>();
