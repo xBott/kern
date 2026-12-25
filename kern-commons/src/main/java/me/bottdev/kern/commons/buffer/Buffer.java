@@ -12,4 +12,5 @@ public interface Buffer<T> extends Collection<T> {
     default boolean isFull() {
         return size() >= capacity();
     }
+
 }
