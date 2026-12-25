@@ -36,7 +36,8 @@ public class GraphDependencyResolver implements DependencyResolver {
             DiagnosticsBuilder<DependencyDiagnostic> diagnosticsBuilder
     ) {
 
-        AdjacencyListGraphBuilder<K, Directed<K>> builder = new AdjacencyListGraphBuilder<>();
+        AdjacencyListGraphBuilder<K, Directed<K>> builder = new AdjacencyListGraphBuilder<K, Directed<K>>()
+                .allowsSelfLoops(true);
 
         for (T dependent : dependentContainer.values()) {
 

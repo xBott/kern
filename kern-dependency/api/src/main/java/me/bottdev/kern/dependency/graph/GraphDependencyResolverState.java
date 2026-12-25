@@ -12,7 +12,10 @@ import java.util.*;
 public class GraphDependencyResolverState<K, T extends DependencyAware<K>> implements DependencyResolverState<K, T> {
 
     private final Map<K, T> committed = new HashMap<>();
-    private final MutableGraph<K, Directed<K>> graph = new AdjacencyListGraphBuilder<K, Directed<K>>().mutable();
+    /// Allows self-loops, so that a self-dependency is found as a cycle instead of being rejected by the graph.
+    private final MutableGraph<K, Directed<K>> graph = new AdjacencyListGraphBuilder<K, Directed<K>>()
+            .allowsSelfLoops(true)
+            .mutable();
 
     @Override
     public boolean remembers(K key) {

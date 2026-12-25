@@ -215,4 +215,15 @@ class GraphDependencyResolverTest {
 
     }
 
+    @Test
+    @DisplayName("resolve: reports self-dependency as circular")
+    void resolve_selfDependency() {
+        var result = resolver.resolve(SimpleDependentContainer.<String, Task>builder()
+                .add(task("a").dependsOn("a", DependencyLink.REQUIRED, DependOrder.AFTER).build())
+                .build());
+
+        assertThat(result.unwrapDiagnostics())
+                .containsExactly(new DependencyDiagnostic.Circular<>(new CyclePath<>(List.of("a", "a"))));
+    }
+
 }

@@ -39,6 +39,11 @@ public class GraphVersionedDependencyResolver implements VersionedDependencyReso
     ) {
         String versionRange = request.versionRange();
         String actualVersion = dependency.version();
+        if (!Semver.isValid(actualVersion)) {
+            diagnosticsBuilder.append(new DependencyDiagnostic.InvalidVersion<>(dependentKey, dependencyKey, actualVersion));
+            return false;
+        }
+
         Semver semver = new Semver(actualVersion);
         if (semver.satisfies(versionRange)) {
             return true;
@@ -56,7 +61,8 @@ public class GraphVersionedDependencyResolver implements VersionedDependencyReso
             DiagnosticsBuilder<DependencyDiagnostic> diagnosticsBuilder
     ) {
 
-        AdjacencyListGraphBuilder<K, Directed<K>> builder = new AdjacencyListGraphBuilder<>();
+        AdjacencyListGraphBuilder<K, Directed<K>> builder = new AdjacencyListGraphBuilder<K, Directed<K>>()
+                .allowsSelfLoops(true);
 
         for (T dependent : dependentContainer.values()) {
 

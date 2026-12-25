@@ -124,4 +124,18 @@ class GraphVersionedDependencyResolverTest {
         assertThat(result.unwrapDiagnostics())
                 .contains(new DependencyDiagnostic.Circular<>(new CyclePath<>(List.of("1", "2", "1"))));
     }
+
+    @Test
+    @DisplayName("resolve: reports invalid version")
+    void resolve_invalidVersion() {
+        var result = resolver.resolve(SimpleDependentContainer.<String, Module>builder()
+                .add(module("1", "1.0").build())
+                .add(module("2", "0.0.1").dependsOn("1", DependencyLink.REQUIRED, DependOrder.AFTER, "*").build())
+                .build());
+
+        assertThat(result.unwrapDiagnostics())
+                .extracting(DependencyDiagnostic::type)
+                .containsExactly("invalid_version");
+    }
+
 }

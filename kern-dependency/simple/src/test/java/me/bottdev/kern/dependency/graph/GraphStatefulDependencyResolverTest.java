@@ -13,7 +13,7 @@ import org.junit.jupiter.api.*;
 import java.util.List;
 
 import static me.bottdev.kern.dependency.Task.task;
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GraphStatefulDependencyResolverTest {
@@ -316,6 +316,60 @@ class GraphStatefulDependencyResolverTest {
         assertThat(result2.unwrapDiagnostics())
                 .contains(new DependencyDiagnostic.Circular<>(new CyclePath<>(List.of("5", "6", "5"))));
 
+    }
+
+    @Test
+    @DisplayName("resolveAndRemember: self-dependency is reported and leaves no trace")
+    void resolveAndRemember_selfDependency() {
+
+        resolver.resolveAndRemember(container(task("base").build())).unwrapOrThrow();
+
+        var result = resolver.resolveAndRemember(container(
+                task("a")
+                        .dependsOn("base", DependencyLink.REQUIRED, DependOrder.AFTER).build(),
+                task("b")
+                        .dependsOn("b", DependencyLink.REQUIRED, DependOrder.AFTER).build()
+        ));
+
+        assertThat(result.unwrapDiagnostics()).extracting(DependencyDiagnostic::type).containsExactly("circular_dependency");
+        assertThatCode(() -> resolver.state().forget("base")).doesNotThrowAnyException();
+
+    }
+
+    @Test
+    @DisplayName("resolveAndRemember: exception from a dependent leaves no trace")
+    void resolveAndRemember_exception_rollsBack() {
+
+        resolver.resolveAndRemember(container(task("base").build())).unwrapOrThrow();
+        Task broken = new Task("broken", null);
+
+        assertThatNullPointerException().isThrownBy(() -> resolver.resolveAndRemember(container(
+                task("a")
+                        .dependsOn("base", DependencyLink.REQUIRED, DependOrder.AFTER).build(),
+                broken
+        )));
+
+        assertThatCode(() -> resolver.state().forget("base")).doesNotThrowAnyException();
+
+    }
+
+    @Test
+    @DisplayName("resolveAndRemember: the same relation declared from both sides is accepted")
+    void resolveAndRemember_sameRelationTwice() {
+
+        var result = resolver.resolveAndRemember(container(
+                task("a")
+                        .dependsOn("b", DependencyLink.REQUIRED, DependOrder.AFTER).build(),
+                task("b")
+                        .dependsOn("a", DependencyLink.REQUIRED, DependOrder.BEFORE).build()
+        )).unwrapOrThrow();
+
+        assertThat(result.ordered()).extracting(Task::id).containsExactly("b", "a");
+
+    }
+
+    private static DependentContainer<String, Task> container(Task... dependents) {
+        return SimpleDependentContainer.<String, Task>builder().add(List.of(dependents)).build();
     }
 
 }

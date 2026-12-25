@@ -11,6 +11,7 @@ import java.util.Map;
 public sealed interface DependencyDiagnostic extends Diagnostic permits
         DependencyDiagnostic.Missing,
         DependencyDiagnostic.VersionMismatch,
+        DependencyDiagnostic.InvalidVersion,
         DependencyDiagnostic.Circular,
         DependencyDiagnostic.Duplicate
 {
@@ -74,6 +75,38 @@ public sealed interface DependencyDiagnostic extends Diagnostic permits
                     "dependency_id", dependencyKey,
                     "required_version", required,
                     "actual_version", actual
+            );
+        }
+    }
+
+    record InvalidVersion<K>(
+            @NonNull K dependentKey,
+            @NonNull K dependencyKey,
+            @NonNull String version
+    ) implements DependencyDiagnostic {
+
+        @Override
+        public DiagnosticSeverity severity() {
+            return DiagnosticSeverity.ERROR;
+        }
+
+        @Override
+        public String type() {
+            return "invalid_version";
+        }
+
+        @Override
+        public String message() {
+            return "Invalid version: '" + dependentKey + "' requires '" + dependencyKey +
+                    "', whose version '" + version + "' does not follow SemVer";
+        }
+
+        @Override
+        public Map<String, Object> details() {
+            return Map.of(
+                    "dependent_id", dependentKey,
+                    "dependency_id", dependencyKey,
+                    "version", version
             );
         }
     }

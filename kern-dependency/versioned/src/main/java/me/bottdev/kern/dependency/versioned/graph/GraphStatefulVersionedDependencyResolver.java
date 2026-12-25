@@ -68,6 +68,11 @@ public class GraphStatefulVersionedDependencyResolver<K, T extends VersionedDepe
         String versionRange = request.versionRange();
         String actualVersion = dependency.version();
 
+        if (!Semver.isValid(actualVersion)) {
+            diagnosticsBuilder.append(new DependencyDiagnostic.InvalidVersion<>(dependentKey, dependencyKey, actualVersion));
+            return false;
+        }
+
         Semver semver = new Semver(actualVersion);
         if (semver.satisfies(versionRange)) {
             return true;
@@ -138,17 +143,15 @@ public class GraphStatefulVersionedDependencyResolver<K, T extends VersionedDepe
             case BEFORE -> EndpointPairs.directed(dependencyKey, dependentKey);
         };
 
-        state.graph().addEdge(edge);
+        state.graph().addEdgeIfAbsent(edge);
     }
 
-    private void rollbackGraphMerge(
-            DependentContainer<K, T> dependentContainer
-    ) {
-        for (T dependent : dependentContainer.values()) {
-            K dependentKey = dependent.dependencyKey();
-            state.graph().removeNode(dependentKey);
-
-        }
+    /// Removes every node added since `nodesBefore` was taken, together with its edges.
+    private void rollbackGraphMerge(Set<K> nodesBefore) {
+        List<K> added = state.graph().nodes().stream()
+                .filter(key -> !nodesBefore.contains(key))
+                .toList();
+        state.graph().removeAllNodes(added);
     }
 
     @Override
@@ -165,13 +168,15 @@ public class GraphStatefulVersionedDependencyResolver<K, T extends VersionedDepe
             return DiagnosticResult.failure(diagnosticsBuilder.build());
         }
 
-        mergeGraph(dependentContainer, diagnosticsBuilder);
-        if (diagnosticsBuilder.has(DiagnosticSeverity.ERROR)) {
-            rollbackGraphMerge(dependentContainer);
-            return DiagnosticResult.failure(diagnosticsBuilder.build());
-        }
+        Set<K> nodesBefore = new HashSet<>(state.graph().nodes());
+        boolean resolved = false;
 
         try {
+            mergeGraph(dependentContainer, diagnosticsBuilder);
+            if (diagnosticsBuilder.has(DiagnosticSeverity.ERROR)) {
+                return DiagnosticResult.failure(diagnosticsBuilder.build());
+            }
+
             TopologicalSortResult<K> sortedKeys = sorter.sort(state.graph());
             List<List<T>> layers = sortedKeys.layers().stream()
                     .map(layer -> layer.stream()
@@ -186,14 +191,17 @@ public class GraphStatefulVersionedDependencyResolver<K, T extends VersionedDepe
             ResolutionResult<K, T> resolutionResult = new ResolutionResult<>(ordered, layers);
 
             dependentContainer.values().forEach(state::commit);
+            resolved = true;
 
             return DiagnosticResult.success(resolutionResult);
 
         } catch (CircularDependencyException ex) {
             CyclePath<K> cycle = ex.getCyclePath();
             diagnosticsBuilder.append(new DependencyDiagnostic.Circular<>(cycle));
-            rollbackGraphMerge(dependentContainer);
             return DiagnosticResult.failure(diagnosticsBuilder.build());
+
+        } finally {
+            if (!resolved) rollbackGraphMerge(nodesBefore);
 
         }
 
