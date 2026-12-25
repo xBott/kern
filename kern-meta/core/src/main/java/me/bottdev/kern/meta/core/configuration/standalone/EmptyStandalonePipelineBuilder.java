@@ -12,6 +12,7 @@ public interface EmptyStandalonePipelineBuilder extends PipelineBuilder {
 
     EmptyStandalonePipelineBuilder validate(Consumer<StandaloneDiagnosticBuilder> rules);
 
+    /// Ends the pipeline with an action that writes files. Works the same as `run`.
     void generate(Runnable runnable);
 
     void run(Runnable runnable);

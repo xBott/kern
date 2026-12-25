@@ -58,12 +58,12 @@ public record ResultStandalonePipelineBuilderImpl<M>(
 
     @Override
     public void generate(Consumer<M> consumer) {
-        sink.add(new ResultStandalonePipeline<>(transform, consumer, true));
+        run(consumer);
     }
 
     @Override
     public void run(Consumer<M> consumer) {
-        sink.add(new ResultStandalonePipeline<>(transform, consumer, false));
+        sink.add(new ResultStandalonePipeline<>(transform, consumer));
     }
 
     @Override

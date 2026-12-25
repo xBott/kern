@@ -60,20 +60,12 @@ public record BoundPipelineBuilderImpl<M>(
 
     @Override
     public void generate(Consumer<M> consumer) {
-        BoundPipeline<M> pipeline = new BoundPipeline<>(kind, annotationType, transform, model -> {
-            consumer.accept(model);
-            return true;
-        });
-        sink.add(pipeline);
+        run(consumer);
     }
 
     @Override
     public void run(Consumer<M> consumer) {
-        BoundPipeline<M> pipeline = new BoundPipeline<>(kind, annotationType, transform, model -> {
-            consumer.accept(model);
-            return false;
-        });
-        sink.add(pipeline);
+        sink.add(new BoundPipeline<>(kind, annotationType, transform, consumer));
     }
 
     @Override

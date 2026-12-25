@@ -6,17 +6,12 @@ import java.util.function.Function;
 
 public record ResultStandalonePipeline<M>(
         Function<StandalonePipelineContext, Optional<M>> chain,
-        Consumer<M> consumer,
-        boolean continueProcessing
+        Consumer<M> consumer
 ) implements StandalonePipeline {
 
     @Override
-    public boolean run(StandalonePipelineContext context) {
-        Optional<M> value = chain.apply(context);
-        if (value.isEmpty()) return false;
-
-        consumer.accept(value.get());
-        return continueProcessing;
+    public void run(StandalonePipelineContext context) {
+        chain.apply(context).ifPresent(consumer);
     }
 
 }

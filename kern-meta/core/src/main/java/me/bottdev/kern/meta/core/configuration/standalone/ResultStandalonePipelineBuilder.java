@@ -17,6 +17,7 @@ public interface ResultStandalonePipelineBuilder<M> extends PipelineBuilder {
 
     ResultStandalonePipelineBuilder<M> validate(Consumer<BoundDiagnosticBuilder<M>> rules);
 
+    /// Ends the pipeline with an action that writes files. Works the same as `run`.
     void generate(Consumer<M> consumer);
 
     void run(Consumer<M> consumer);

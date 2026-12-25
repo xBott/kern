@@ -6,12 +6,11 @@ import me.bottdev.kern.meta.core.diagnostic.standalone.StandaloneDiagnosticBuild
 
 public record EmptyStandalonePipeline(
         StandaloneDiagnosticBuilder diagnosticBuilder,
-        Runnable runnable,
-        boolean continueProcessing
+        Runnable runnable
 ) implements StandalonePipeline {
 
     @Override
-    public boolean run(StandalonePipelineContext context) {
+    public void run(StandalonePipelineContext context) {
         DiagnosticResult result = diagnosticBuilder.build();
 
         if (result.hasWarnings()) {
@@ -20,12 +19,10 @@ public record EmptyStandalonePipeline(
 
         if (result.hasErrors()) {
             result.errors().forEach(error -> context.processing().logger().message(MessageType.ERROR, error.message()));
-            return false;
+            return;
         }
 
         runnable.run();
-
-        return continueProcessing;
 
     }
 

@@ -9,8 +9,6 @@ import me.bottdev.kern.meta.core.configuration.ProcessorConfigurationBuilder;
 import me.bottdev.kern.meta.core.configuration.ProcessorConfigurationBuilderImpl;
 import me.bottdev.kern.meta.core.configuration.bound.BoundPipeline;
 import me.bottdev.kern.meta.core.configuration.bound.BoundPipelineContext;
-import me.bottdev.kern.meta.core.configuration.standalone.EmptyStandalonePipeline;
-import me.bottdev.kern.meta.core.configuration.standalone.StandalonePipeline;
 import me.bottdev.kern.meta.core.configuration.standalone.StandalonePipelineContext;
 import me.bottdev.kern.meta.core.exceptions.DeferException;
 import me.bottdev.kern.meta.core.models.ElementRepresentation;
@@ -65,6 +63,9 @@ public abstract class AbstractMetaProcessor extends AbstractProcessor {
 
     protected abstract void configure(ProcessorConfigurationBuilder builder);
 
+    /// Runs the configured pipelines.
+    ///
+    /// @return always `false`, so other processors can see the same annotations
     @Override
     public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment roundEnv) {
 
@@ -72,16 +73,14 @@ public abstract class AbstractMetaProcessor extends AbstractProcessor {
             reportDeferred(roundEnv);
             if (context.logger().count(MessageType.ERROR) > 0) return false;
             runAfterAllPipelines();
-            return false;
 
         } else {
-
-            boolean continueProcessing = false;
-            continueProcessing |= runBoundPipelines(roundEnv);
-            continueProcessing |= runAfterRoundPipelines();
-            return continueProcessing;
+            runBoundPipelines(roundEnv);
+            runAfterRoundPipelines();
 
         }
+
+        return false;
 
     }
 
@@ -90,21 +89,12 @@ public abstract class AbstractMetaProcessor extends AbstractProcessor {
         configuration.afterAllPipelines().forEach(pipeline -> pipeline.run(pipelineContext));
     }
 
-    private boolean runAfterRoundPipelines() {
+    private void runAfterRoundPipelines() {
         StandalonePipelineContext pipelineContext = new StandalonePipelineContext(context);
-
-        boolean continueProcessing = false;
-
-        for (StandalonePipeline pipeline : configuration.afterRoundPipelines()) {
-            continueProcessing |= pipeline.run(pipelineContext);
-        }
-
-        return continueProcessing;
+        configuration.afterRoundPipelines().forEach(pipeline -> pipeline.run(pipelineContext));
     }
 
-    private boolean runBoundPipelines(RoundEnvironment roundEnv) {
-
-        boolean continueProcessing = false;
+    private void runBoundPipelines(RoundEnvironment roundEnv) {
 
         deferred.clear();
         annotatedElements.addRound(roundEnv);
@@ -112,7 +102,7 @@ public abstract class AbstractMetaProcessor extends AbstractProcessor {
         for (BoundPipeline<?> pipeline : configuration.boundPipelines()) {
             for (Element element : findElements(pipeline, roundEnv)) {
                 try {
-                    continueProcessing |= runBoundPipeline(pipeline, element);
+                    runBoundPipeline(pipeline, element);
 
                 } catch (DeferException ex) {
                     deferred.put(describe(element), ex.getMessage());
@@ -122,24 +112,21 @@ public abstract class AbstractMetaProcessor extends AbstractProcessor {
 
         }
 
-        return continueProcessing;
-
     }
 
-    private boolean runBoundPipeline(BoundPipeline<?> pipeline, Element element) {
+    private void runBoundPipeline(BoundPipeline<?> pipeline, Element element) {
 
         Optional<Model> modelOptional = modelFactory.create(element);
-        if (modelOptional.isEmpty()) return false;
+        if (modelOptional.isEmpty()) return;
         Model rawModel = modelOptional.get();
 
         Set<String> processedKeys = processed.computeIfAbsent(pipeline, _ -> new HashSet<>());
         String key = rawModel.kind() + " " + ModelUtils.readKey(element);
-        if (processedKeys.contains(key)) return false;
+        if (processedKeys.contains(key)) return;
 
-        boolean continueProcessing = false;
         if (rawModel.kind() == pipeline.kind()) {
             Model indexed = context.modelRegistry().register(pipeline.kind(), rawModel);
-            continueProcessing = pipeline.run(new BoundPipelineContext(indexed, context));
+            pipeline.run(new BoundPipelineContext(indexed, context));
 
         } else {
             reportUnsupportedKind(pipeline, rawModel, element);
@@ -147,7 +134,6 @@ public abstract class AbstractMetaProcessor extends AbstractProcessor {
         }
 
         processedKeys.add(key);
-        return continueProcessing;
 
     }
 

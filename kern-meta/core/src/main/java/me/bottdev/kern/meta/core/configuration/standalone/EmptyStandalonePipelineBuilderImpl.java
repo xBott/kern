@@ -47,14 +47,12 @@ public final class EmptyStandalonePipelineBuilderImpl implements EmptyStandalone
 
     @Override
     public void generate(Runnable runnable) {
-        EmptyStandalonePipeline pipeline = new EmptyStandalonePipeline(diagnosticBuilder, runnable, true);
-        sink.add(pipeline);
+        run(runnable);
     }
 
     @Override
     public void run(Runnable runnable) {
-        EmptyStandalonePipeline pipeline = new EmptyStandalonePipeline(diagnosticBuilder, runnable, false);
-        sink.add(pipeline);
+        sink.add(new EmptyStandalonePipeline(diagnosticBuilder, runnable));
     }
 
     @Override
