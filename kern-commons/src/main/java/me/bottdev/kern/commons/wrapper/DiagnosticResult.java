@@ -74,7 +74,7 @@ public sealed interface DiagnosticResult<T, D extends Diagnostic> extends Object
     /// @throws IllegalArgumentException if diagnostics contain any errors.
     /// @return [Success] diagnostic result wrapper with provided value and diagnostics.
     static <T, D extends Diagnostic> DiagnosticResult<T, D> success(@NonNull T value, Diagnostics<D> diagnostics) {
-        if (diagnostics.has(DiagnosticSeverity.ERROR))
+        if (diagnostics != null && diagnostics.has(DiagnosticSeverity.ERROR))
             throw new IllegalArgumentException("Diagnostics cannot contain errors in success diagnostic result.");
         return new Success<>(value, diagnostics);
     }

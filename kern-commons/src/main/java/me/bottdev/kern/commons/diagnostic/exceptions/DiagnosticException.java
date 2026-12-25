@@ -4,6 +4,7 @@ import lombok.Getter;
 import me.bottdev.kern.commons.diagnostic.Diagnostic;
 import me.bottdev.kern.commons.diagnostic.DiagnosticSeverity;
 import me.bottdev.kern.commons.diagnostic.Diagnostics;
+import me.bottdev.kern.commons.diagnostic.ListDiagnostics;
 
 import java.util.List;
 
@@ -14,9 +15,11 @@ public class DiagnosticException extends RuntimeException {
 
     private final Diagnostics diagnostics;
 
+    /// @param diagnostics diagnostics to carry, `null` means that there are none
     public DiagnosticException(Diagnostics diagnostics) {
-        super(buildMessage(diagnostics));
-        this.diagnostics = diagnostics;
+        Diagnostics present = diagnostics == null ? ListDiagnostics.empty() : diagnostics;
+        super(buildMessage(present));
+        this.diagnostics = present;
     }
 
     private static String buildMessage(Diagnostics diagnostics) {
