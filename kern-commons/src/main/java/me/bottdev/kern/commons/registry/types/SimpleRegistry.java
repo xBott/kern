@@ -5,10 +5,12 @@ import me.bottdev.kern.commons.registry.Registry;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
+/// Thread-safe, [ConcurrentHashMap]-backed implementation of [Registry].
 public class SimpleRegistry<K, T> implements Registry<K, T> {
 
     private final Map<K, T> store;
@@ -28,17 +30,15 @@ public class SimpleRegistry<K, T> implements Registry<K, T> {
 
     @Override
     public SimpleRegistry<K, T> register(K key, T value) {
-        if (store.containsKey(key)) {
+        if (store.putIfAbsent(key, value) != null) {
             throw new IllegalStateException("Key already registered: " + key);
         }
-        store.put(key, value);
         return this;
     }
 
     @Override
     public SimpleRegistry<K, T> registerIfAbsent(K key, Function<K, T> function) {
-        if (store.containsKey(key)) return this;
-        store.put(key, function.apply(key));
+        store.computeIfAbsent(key, absent -> Objects.requireNonNull(function.apply(absent), "Computed value is null"));
         return this;
     }
 
@@ -75,7 +75,7 @@ public class SimpleRegistry<K, T> implements Registry<K, T> {
 
     @Override
     public Map<K, T> getMap() {
-        return store;
+        return Collections.unmodifiableMap(store);
     }
 
     @Override

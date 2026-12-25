@@ -37,17 +37,15 @@ public class SimpleTypedKeyRegistry<T> implements TypedKeyRegistry<T> {
 
     @Override
     public <S extends T> SimpleTypedKeyRegistry<T> register(TypedKey<S> key, S value) {
-        if (store.containsKey(key)) {
+        if (store.putIfAbsent(key, key.cast(value)) != null) {
             throw new IllegalStateException("Key already registered: " + key);
         }
-        store.put(key, key.cast(value));
         return this;
     }
 
     @Override
     public <S extends T> SimpleTypedKeyRegistry<T> registerIfAbsent(TypedKey<S> key, Function<TypedKey<S>, S> function) {
-        if (store.containsKey(key)) return this;
-        store.put(key, key.cast(function.apply(key)));
+        store.computeIfAbsent(key, _ -> key.cast(function.apply(key)));
         return this;
     }
 
