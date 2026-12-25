@@ -91,13 +91,13 @@ public abstract class ModelKind<M extends Model> {
     public static final ModelKind<EnumConstantModel> ENUM_CONSTANT = new ModelKind<>(EnumConstantModel.class) {
         @Override
         public String keyOf(EnumConstantModel model) {
-            return model.simpleName();
+            return model.owner() + "#" + model.simpleName();
         }
     };
     public static final ModelKind<RecordComponentModel> RECORD_COMPONENT = new ModelKind<>(RecordComponentModel.class) {
         @Override
         public String keyOf(RecordComponentModel model) {
-            return model.simpleName();
+            return model.owner() + "#" + model.simpleName();
         }
     };
     public static final ModelKind<PackageModel> PACKAGE = new ModelKind<>(PackageModel.class) {
@@ -109,13 +109,13 @@ public abstract class ModelKind<M extends Model> {
     public static final ModelKind<TypeParameterModel> TYPE_PARAMETER = new ModelKind<>(TypeParameterModel.class) {
         @Override
         public String keyOf(TypeParameterModel model) {
-            return model.simpleName();
+            return model.owner() + "#" + model.simpleName();
         }
     };
     public static final ModelKind<AnnotationElementModel> ANNOTATION_ELEMENT = new ModelKind<>(AnnotationElementModel.class) {
         @Override
         public String keyOf(AnnotationElementModel model) {
-            return model.simpleName();
+            return model.owner() + "#" + model.simpleName();
         }
     };
 

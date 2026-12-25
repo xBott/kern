@@ -14,11 +14,13 @@ import me.bottdev.kern.meta.core.exceptions.DeferException;
 import me.bottdev.kern.meta.core.models.ElementRepresentation;
 import me.bottdev.kern.meta.core.models.Model;
 import me.bottdev.kern.meta.core.models.ModelFactory;
+import me.bottdev.kern.meta.core.models.ModelKind;
 import me.bottdev.kern.meta.core.models.ModelRegistry;
 
 import javax.annotation.processing.*;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.element.Element;
+import javax.lang.model.element.QualifiedNameable;
 import javax.lang.model.element.TypeElement;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -116,25 +118,27 @@ public abstract class AbstractMetaProcessor extends AbstractProcessor {
 
     private void runBoundPipeline(BoundPipeline<?> pipeline, Element element) {
 
-        Optional<Model> modelOptional = modelFactory.create(element);
-        if (modelOptional.isEmpty()) return;
-        Model rawModel = modelOptional.get();
-
         Set<String> processedKeys = processed.computeIfAbsent(pipeline, _ -> new HashSet<>());
-        String key = rawModel.kind() + " " + ModelUtils.readKey(element);
+        String key = element.getKind() + " " + ModelUtils.readKey(element);
         if (processedKeys.contains(key)) return;
 
-        if (rawModel.kind() == pipeline.kind()) {
+        if (isSupported(element, List.of(pipeline))) {
+            Model rawModel = modelFactory.create(element).orElseThrow();
             Model indexed = context.modelRegistry().register(pipeline.kind(), rawModel);
             pipeline.run(new BoundPipelineContext(indexed, context));
 
         } else {
-            reportUnsupportedKind(pipeline, rawModel, element);
+            reportUnsupportedKind(pipeline, element);
 
         }
 
         processedKeys.add(key);
 
+    }
+
+    private static boolean isSupported(Element element, List<BoundPipeline<?>> pipelines) {
+        Optional<ModelKind<?>> kind = AptModelFactory.kindOf(element);
+        return pipelines.stream().anyMatch(pipeline -> kind.filter(pipeline.kind()::equals).isPresent());
     }
 
     private Set<Element> findElements(BoundPipeline<?> pipeline, RoundEnvironment roundEnv) {
@@ -143,7 +147,7 @@ public abstract class AbstractMetaProcessor extends AbstractProcessor {
 
     /// Reports an element that no pipeline of the annotation can process.
     /// Only the first pipeline of the annotation reports, so there is one error per element.
-    private void reportUnsupportedKind(BoundPipeline<?> pipeline, Model model, Element element) {
+    private void reportUnsupportedKind(BoundPipeline<?> pipeline, Element element) {
 
         List<BoundPipeline<?>> sameAnnotation = new ArrayList<>();
         for (BoundPipeline<?> other : configuration.boundPipelines()) {
@@ -151,18 +155,26 @@ public abstract class AbstractMetaProcessor extends AbstractProcessor {
         }
 
         if (sameAnnotation.getFirst() != pipeline) return;
-        if (sameAnnotation.stream().anyMatch(other -> other.kind() == model.kind())) return;
 
+        List<Element> copies = AnnotatedElements.findCopies(
+                element, pipeline.annotationType(), processingEnv.getElementUtils());
+        if (!copies.getFirst().equals(element)) return;
+        if (copies.stream().anyMatch(copy -> isSupported(copy, sameAnnotation))) return;
+
+        String kind = AptModelFactory.kindOf(element)
+                .map(ModelKind::toString)
+                .orElseGet(() -> element.getKind().name().toLowerCase(Locale.ROOT));
         String expected = sameAnnotation.stream()
                 .map(other -> other.kind().toString())
                 .distinct()
                 .collect(Collectors.joining(", "));
 
+        ElementRepresentation representation = () -> new AptElementHandle(element);
         context.logger().message(
                 MessageType.ERROR,
-                "@" + pipeline.annotationType().getSimpleName() + " is not supported on " + model.kind() + " "
+                "@" + pipeline.annotationType().getSimpleName() + " is not supported on " + kind + " "
                         + element + ". Expected: " + expected,
-                model
+                representation
         );
 
     }
@@ -192,7 +204,7 @@ public abstract class AbstractMetaProcessor extends AbstractProcessor {
     }
 
     private static String describe(Element element) {
-        return element instanceof TypeElement
+        return element instanceof QualifiedNameable
                 ? element.toString()
                 : describe(element.getEnclosingElement()) + "#" + element;
     }

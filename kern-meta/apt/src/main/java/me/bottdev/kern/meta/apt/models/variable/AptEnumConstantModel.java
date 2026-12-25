@@ -9,6 +9,7 @@ import java.util.Set;
 public record AptEnumConstantModel(
         ElementHandle handle,
         String simpleName,
+        String owner,
         Set<Modifier> modifiers,
         List<AnnotationModel> annotations,
         TypeRef type

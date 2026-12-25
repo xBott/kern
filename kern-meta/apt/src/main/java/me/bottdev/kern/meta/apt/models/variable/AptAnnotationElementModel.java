@@ -8,6 +8,7 @@ import java.util.Optional;
 public record AptAnnotationElementModel(
         ElementHandle handle,
         String simpleName,
+        String owner,
         List<AnnotationModel> annotations,
         TypeRef type,
         Optional<AnnotationValueModel> defaultValue

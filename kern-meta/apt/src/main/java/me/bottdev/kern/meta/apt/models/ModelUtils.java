@@ -72,55 +72,68 @@ public final class ModelUtils {
     }
 
     public static List<TypeParameterModel> readTypeParameters(Parameterizable element) {
-        return element.getTypeParameters().stream()
-                .map(typeParameter -> (TypeParameterModel) new AptTypeParameterModel(
-                        new AptElementHandle(typeParameter),
-                        typeParameter.getSimpleName().toString(),
-                        ModelUtils.readAnnotations(typeParameter),
-                        typeParameter.getBounds().stream().map(TypeRefReader::read).toList()))
-                .toList();
+        return element.getTypeParameters().stream().map(ModelUtils::readTypeParameter).toList();
+    }
+
+    public static TypeParameterModel readTypeParameter(TypeParameterElement element) {
+        return new AptTypeParameterModel(
+                new AptElementHandle(element),
+                element.getSimpleName().toString(),
+                readKey(element.getGenericElement()),
+                readAnnotations(element),
+                element.getBounds().stream().map(TypeRefReader::read).toList()
+        );
     }
 
     public static List<RecordComponentModel> readRecordComponents(TypeElement recordType) {
-        return recordType.getRecordComponents().stream()
-                .map(element -> (RecordComponentModel) new AptRecordComponentModel(
-                        new AptElementHandle(element),
-                        element.getSimpleName().toString(),
-                        ModelUtils.readModifiers(element),
-                        ModelUtils.readAnnotations(element),
-                        TypeRefReader.read(element.asType())))
-                .toList();
+        return recordType.getRecordComponents().stream().map(ModelUtils::readRecordComponent).toList();
+    }
+
+    public static RecordComponentModel readRecordComponent(RecordComponentElement element) {
+        return new AptRecordComponentModel(
+                new AptElementHandle(element),
+                element.getSimpleName().toString(),
+                readKey(element.getEnclosingElement()),
+                readModifiers(element),
+                readAnnotations(element),
+                TypeRefReader.read(element.asType())
+        );
     }
 
     public static List<EnumConstantModel> readEnumConstants(TypeElement enumType) {
         return enumType.getEnclosedElements().stream()
                 .filter(element -> element.getKind() == ElementKind.ENUM_CONSTANT)
-                .map(VariableElement.class::cast)
-                .map(variableElement -> (EnumConstantModel) new AptEnumConstantModel(
-                        new AptElementHandle(enumType),
-                        variableElement.getSimpleName().toString(),
-                        ModelUtils.readModifiers(variableElement),
-                        ModelUtils.readAnnotations(variableElement),
-                        TypeRefReader.read(variableElement.asType())))
+                .map(element -> readEnumConstant((VariableElement) element))
                 .toList();
+    }
+
+    public static EnumConstantModel readEnumConstant(VariableElement element) {
+        return new AptEnumConstantModel(
+                new AptElementHandle(element),
+                element.getSimpleName().toString(),
+                readKey(element.getEnclosingElement()),
+                readModifiers(element),
+                readAnnotations(element),
+                TypeRefReader.read(element.asType())
+        );
     }
 
     public static List<AnnotationElementModel> readAnnotationElements(TypeElement annotationType) {
         return ElementFilter.methodsIn(annotationType.getEnclosedElements()).stream()
-                .map(method -> {
-                    AnnotationValue defaultValue = method.getDefaultValue();
-                    Optional<AnnotationValueModel> defaultModel = defaultValue == null
-                            ? Optional.empty()
-                            : Optional.of(AptAnnotationReader.readValue(method.getReturnType(), defaultValue));
-
-                    return (AnnotationElementModel) new AptAnnotationElementModel(
-                            new AptElementHandle(annotationType),
-                            method.getSimpleName().toString(),
-                            ModelUtils.readAnnotations(method),
-                            TypeRefReader.read(method.getReturnType()),
-                            defaultModel);
-                })
+                .map(ModelUtils::readAnnotationElement)
                 .toList();
+    }
+
+    public static AnnotationElementModel readAnnotationElement(ExecutableElement element) {
+        return new AptAnnotationElementModel(
+                new AptElementHandle(element),
+                element.getSimpleName().toString(),
+                readKey(element.getEnclosingElement()),
+                readAnnotations(element),
+                TypeRefReader.read(element.getReturnType()),
+                Optional.ofNullable(element.getDefaultValue())
+                        .map(value -> AptAnnotationReader.readValue(element.getReturnType(), value))
+        );
     }
 
 }
