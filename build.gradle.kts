@@ -12,10 +12,26 @@ val rootEnvVars = DotEnvBuilder.dotEnv {
 
 allprojects {
     project.group = "me.bottdev"
-    project.version = "0.0.51-SNAPSHOT"
+    project.version = "0.0.52-SNAPSHOT"
 
     repositories {
         mavenCentral()
+    }
+
+    // After changing dependencies, update the lock files:
+    // ./gradlew resolveAndLockAll --write-locks
+    dependencyLocking {
+        lockAllConfigurations()
+    }
+
+    tasks.register("resolveAndLockAll") {
+        notCompatibleWithConfigurationCache("Resolves configurations at execution time")
+        doFirst {
+            require(gradle.startParameter.isWriteDependencyLocks) { "Run with --write-locks" }
+        }
+        doLast {
+            configurations.filter { it.isCanBeResolved }.forEach { it.resolve() }
+        }
     }
 }
 
@@ -23,6 +39,7 @@ subprojects {
     apply(plugin = "java-library")
     apply(plugin = "io.github.klahap.dotenv")
     apply(plugin = "maven-publish")
+    apply(plugin = "signing")
 
     extra["envVars"] = rootEnvVars
 
@@ -74,6 +91,15 @@ subprojects {
                 version = "${project.version}"
                 from(components["java"])
             }
+        }
+    }
+
+    // Releases are always signed, snapshots are not. Uses the local gpg command, so the key
+    // stays in the gpg keyring. To choose a key, set signing.gnupg.keyName in ~/.gradle/gradle.properties.
+    if (!version.toString().endsWith("-SNAPSHOT")) {
+        configure<SigningExtension> {
+            useGpgCmd()
+            sign(publishing.publications["maven"])
         }
     }
 
