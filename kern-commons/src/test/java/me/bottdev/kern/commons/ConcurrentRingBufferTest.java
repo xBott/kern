@@ -142,4 +142,57 @@ class ConcurrentRingBufferTest {
         assertEquals(capacity, snapshot.size());
         assertFalse(snapshot.contains(null));
     }
+
+    @Test
+    @DisplayName("Concurrency: a snapshot holds the newest elements in order")
+    void snapshotIsConsistentUnderLoad() throws InterruptedException {
+
+        Thread writer = Thread.ofPlatform().start(() -> {
+            for (int i = 0; i < 1_000_000; i++) buffer.add(i);
+        });
+
+        List<List<Integer>> broken = new ArrayList<>();
+        while (writer.isAlive()) {
+            List<Integer> snapshot = buffer.snapshot();
+            for (int i = 1; i < snapshot.size(); i++) {
+                if (snapshot.get(i) != snapshot.get(i - 1) + 1) {
+                    broken.add(snapshot);
+                    break;
+                }
+            }
+            if (snapshot.size() < 4 && !snapshot.isEmpty() && snapshot.getFirst() != 0) broken.add(snapshot);
+        }
+        writer.join();
+
+        assertThat(broken).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Concurrency: clear works while other threads add")
+    void clearIsAtomic() throws InterruptedException {
+
+        for (int round = 0; round < 200; round++) {
+            Thread writer = Thread.ofPlatform().start(() -> {
+                for (int i = 0; i < 1_000; i++) buffer.add(i);
+            });
+            for (int i = 0; i < 20; i++) buffer.clear();
+            writer.join();
+
+            assertThat(buffer.snapshot()).hasSize(buffer.size());
+            buffer.clear();
+        }
+
+    }
+
+    @Test
+    @DisplayName("remove: is not supported instead of being ignored")
+    void removeIsNotSupported() {
+        buffer.add(1);
+
+        assertThrows(UnsupportedOperationException.class, () -> buffer.remove(1));
+        assertThrows(UnsupportedOperationException.class, () -> buffer.removeIf(value -> value == 1));
+        assertThrows(NullPointerException.class, () -> buffer.add(null));
+        assertThat(buffer).containsExactly(1);
+    }
+
 }

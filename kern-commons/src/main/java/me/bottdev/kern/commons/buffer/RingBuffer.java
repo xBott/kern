@@ -10,7 +10,7 @@ public interface RingBuffer<T> extends Buffer<T> {
     /// Returns a consistent, ordered snapshot of the buffer's current state.
     /// Elements are ordered from oldest to newest.
     ///
-    /// @return a list containing the elements in the buffer
+    /// @return a read-only list containing the elements in the buffer
     List<T> snapshot();
 
 }
