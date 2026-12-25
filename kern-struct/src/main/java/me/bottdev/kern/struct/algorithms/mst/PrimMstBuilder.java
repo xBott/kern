@@ -1,8 +1,8 @@
 package me.bottdev.kern.struct.algorithms.mst;
 
-import me.bottdev.kern.struct.graph.EndpointPair;
 import me.bottdev.kern.struct.graph.Graph;
 import me.bottdev.kern.struct.graph.GraphBuilder;
+import me.bottdev.kern.struct.graph.endpoints.Undirected;
 import me.bottdev.kern.struct.graph.endpoints.Weighted;
 
 import java.util.*;
@@ -10,7 +10,7 @@ import java.util.*;
 public class PrimMstBuilder implements MstBuilder {
 
     @Override
-    public <N, E extends EndpointPair<N> & Weighted> Optional<Graph<N, E>> apply(
+    public <N, E extends Undirected<N> & Weighted> Optional<Graph<N, E>> apply(
             Graph<N, E> graph,
             GraphBuilder<N, E> mstBuilder
     ) {
@@ -21,6 +21,7 @@ public class PrimMstBuilder implements MstBuilder {
 
         N startNode = graph.nodes().iterator().next();
         visited.add(startNode);
+        mstBuilder.addNode(startNode);
         prioritizedEdges.addAll(graph.outEdges(startNode));
 
         while (!prioritizedEdges.isEmpty()) {
