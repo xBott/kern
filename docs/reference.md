@@ -3,12 +3,12 @@ id: reference
 title: Reference
 sidebar_label: Reference
 sidebar_position: 4
-description: All public types by package, configuration options, and a link to the Javadoc.
+description: All public types by package and configuration options.
 ---
 
 # Reference
 
-This page lists the public types of every module and the package to import them from. For all methods, see the [Javadoc](pathname:///kern/api/).
+This page lists the public types of every module and the package to import them from.
 
 ## Configuration
 
