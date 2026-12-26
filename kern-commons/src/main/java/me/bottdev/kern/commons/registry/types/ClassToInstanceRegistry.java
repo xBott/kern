@@ -1,6 +1,6 @@
 package me.bottdev.kern.commons.registry.types;
 
-import com.google.common.primitives.Primitives;
+import me.bottdev.kern.commons.key.SimpleTypedKey;
 
 import java.util.function.Function;
 
@@ -35,7 +35,7 @@ public class ClassToInstanceRegistry<T> extends SimpleRegistry<Class<? extends T
     }
 
     private static <T> T cast(Class<? extends T> key, T value) {
-        return Primitives.wrap(key).cast(value);
+        return SimpleTypedKey.of(key).cast(value);
     }
 
 }

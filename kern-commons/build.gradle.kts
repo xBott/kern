@@ -1,4 +1,4 @@
 dependencies {
-    api(libs.guava)
+    api(libs.jspecify)
 
 }
