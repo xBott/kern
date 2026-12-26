@@ -127,9 +127,10 @@ subprojects {
         tasks.withType<AbstractPublishToMaven>().configureEach { enabled = false }
     }
 
-    if (!version.toString().endsWith("-SNAPSHOT")) {
+    // Releases are signed only when SIGNING_KEY is set.
+    if (signingKey != null && !version.toString().endsWith("-SNAPSHOT")) {
         configure<SigningExtension> {
-            if (signingKey != null) useInMemoryPgpKeys(signingKey, signingPassword) else useGpgCmd()
+            useInMemoryPgpKeys(signingKey, signingPassword)
             sign(publishing.publications["maven"])
         }
     }
