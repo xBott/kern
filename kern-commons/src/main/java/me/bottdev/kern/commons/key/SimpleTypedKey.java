@@ -7,8 +7,12 @@ import java.util.Objects;
 
 public record SimpleTypedKey<T>(Class<T> type, String qualifier) implements TypedKey<T> {
 
+    private static final WeakInterner<SimpleTypedKey<?>> INTERNER = new WeakInterner<>();
+
+    /// Returns the shared key for a type and a qualifier. Equal keys are the same object.
+    @SuppressWarnings("unchecked")
     public static <T> SimpleTypedKey<T> of(Class<T> type, String qualifier) {
-        return new SimpleTypedKey<>(type, qualifier);
+        return (SimpleTypedKey<T>) INTERNER.intern(new SimpleTypedKey<>(type, qualifier));
     }
 
     public static <T> SimpleTypedKey<T> of(Class<T> type) {
