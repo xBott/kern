@@ -5,6 +5,7 @@ import java.util.Set;
 
 public interface Grid<T> {
 
+    /// Returns the angle in degrees by which this grid is rotated.
     double angle();
 
     int width();
@@ -26,6 +27,11 @@ public interface Grid<T> {
 
     MutableGrid<T> toMutable();
 
+    /// Rotates the grid clockwise. This grid does not change; the result keeps empty cells
+    /// and has the sum of both angles, from 0 to 360 degrees, excluding 360.
+    ///
+    /// @param degrees multiple of 90, may be negative
+    /// @throws IllegalArgumentException if the angle is not a multiple of 90
     GridBuilder<T> rotate(double degrees);
 
 }

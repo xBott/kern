@@ -4,7 +4,6 @@ import lombok.Getter;
 import me.bottdev.kern.struct.grid.Grid;
 import me.bottdev.kern.struct.grid.GridBuilder;
 import me.bottdev.kern.struct.grid.GridPosition;
-import me.bottdev.kern.struct.matrix.DoubleMatrix;
 
 import java.util.HashSet;
 import java.util.Optional;
@@ -12,7 +11,7 @@ import java.util.Set;
 
 public class ArrayGrid<T> implements Grid<T> {
 
-    protected double angle;
+    protected final double angle;
     protected final int width;
     protected final int height;
 
@@ -132,72 +131,37 @@ public class ArrayGrid<T> implements Grid<T> {
     @Override
     public GridBuilder<T> rotate(double degrees) {
 
-        angle = (angle + degrees) % 360;
+        if (degrees % 90 != 0) throw new IllegalArgumentException(
+                "Grid can be rotated only by a multiple of 90 degrees: " + degrees
+        );
 
-        DoubleMatrix rotationMatrix = DoubleMatrix.getRotationMatrix(degrees);
+        int quarterTurns = (int) (normalizeAngle(degrees) / 90);
+        boolean swapsSides = quarterTurns % 2 == 1;
 
-        double centerRow = (height - 1) / 2.0;
-        double centerColumn = (width - 1) / 2.0;
+        ArrayGridBuilder<T> builder = new ArrayGridBuilder<T>(swapsSides ? height : width, swapsSides ? width : height)
+                .angle(normalizeAngle(angle + degrees));
 
-        Grid<T> snapshot = copy();
+        int lastRow = height - 1;
+        int lastColumn = width - 1;
 
-        double minRow = Double.MAX_VALUE;
-        double maxRow = Double.MIN_VALUE;
-        double minCol = Double.MAX_VALUE;
-        double maxCol = Double.MIN_VALUE;
-
-        for (int row = 0; row < snapshot.height(); row++) {
-            for (int col = 0; col < snapshot.width(); col++) {
-
-                if (snapshot.get(row, col) == null) continue;
-
-                double relRow = row - centerRow;
-                double relCol = col - centerColumn;
-
-                DoubleMatrix point = DoubleMatrix.of(1, 2, relRow, relCol);
-
-                DoubleMatrix rotated = point.multiply(rotationMatrix);
-
-                double r = rotated.getDouble(0, 0);
-                double c = rotated.getDouble(0, 1);
-
-                minRow = Math.min(minRow, r);
-                maxRow = Math.max(maxRow, r);
-                minCol = Math.min(minCol, c);
-                maxCol = Math.max(maxCol, c);
-            }
-        }
-
-        int newHeight = (int) Math.ceil(maxRow - minRow + 1);
-        int newWidth  = (int) Math.ceil(maxCol - minCol + 1);
-
-        ArrayGridBuilder<T> builder = new ArrayGridBuilder<T>(newWidth, newHeight);
-
-        double offsetRow = -minRow;
-        double offsetCol = -minCol;
-
-        for (int row = 0; row < snapshot.height(); row++) {
-            for (int col = 0; col < snapshot.width(); col++) {
-
-                T value = snapshot.get(row, col);
-                if (value == null) continue;
-
-                double relRow = row - centerRow;
-                double relCol = col - centerColumn;
-
-                DoubleMatrix point = DoubleMatrix.of(1, 2, relRow, relCol);
-
-                DoubleMatrix rotated = point.multiply(rotationMatrix);
-
-                int newRow = (int) Math.round(rotated.getDouble(0, 0) + offsetRow);
-                int newCol = (int) Math.round(rotated.getDouble(0, 1) + offsetCol);
-
-                builder.cell(newRow, newCol, value);
-
+        for (int row = 0; row < height; row++) {
+            for (int column = 0; column < width; column++) {
+                T value = data[row][column];
+                switch (quarterTurns) {
+                    case 0 -> builder.cell(row, column, value);
+                    case 1 -> builder.cell(column, lastRow - row, value);
+                    case 2 -> builder.cell(lastRow - row, lastColumn - column, value);
+                    default -> builder.cell(lastColumn - column, row, value);
+                }
             }
         }
 
         return builder;
+    }
+
+    /// Returns the same angle in the range from 0 to 360, excluding 360.
+    private static double normalizeAngle(double degrees) {
+        return (degrees % 360 + 360) % 360;
     }
 
     @Override

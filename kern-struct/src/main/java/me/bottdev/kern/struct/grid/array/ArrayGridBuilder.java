@@ -9,6 +9,7 @@ public class ArrayGridBuilder<T> implements GridBuilder<T> {
     private final T[][] data;
     private final int width;
     private final int height;
+    private double angle = 0;
 
     @SuppressWarnings("unchecked")
     public ArrayGridBuilder(int width, int height) {
@@ -23,6 +24,12 @@ public class ArrayGridBuilder<T> implements GridBuilder<T> {
         this.data = source;
         this.height = (source != null) ? source.length : 0;
         this.width = (height > 0 && source[0] != null) ? source[0].length : 0;
+    }
+
+    /// Sets the angle in degrees that the grid reports. Does not move any cells.
+    public ArrayGridBuilder<T> angle(double angle) {
+        this.angle = angle;
+        return this;
     }
 
     public ArrayGridBuilder<T> cell(int row, int column, T value) {
@@ -64,12 +71,12 @@ public class ArrayGridBuilder<T> implements GridBuilder<T> {
 
     @Override
     public ArrayGrid<T> immutable() {
-        return new ArrayGrid<>(data, 0);
+        return new ArrayGrid<>(data, angle);
     }
 
     @Override
     public MutableArrayGrid<T> mutable() {
-        return new MutableArrayGrid<>(data, 0);
+        return new MutableArrayGrid<>(data, angle);
     }
 
 }

@@ -28,16 +28,14 @@ class MutableArrayGridTest {
     }
 
     @Test
-    void angle_updatesAfterRotate() {
-        grid.rotate(90);
-        assertEquals(90.0, grid.angle());
-    }
+    void rotate_carriesAngle_andKeepsSource() {
+        MutableArrayGrid<Character> tilted = new MutableArrayGrid<>(2, 1, 270);
+        tilted.set(0, 0, 'X');
 
-    @Test
-    void angle_wrapsAt360() {
-        grid.rotate(270);
-        grid.rotate(180);
-        assertEquals(90.0, grid.angle());
+        assertEquals(90.0, tilted.rotate(180).immutable().angle());
+        assertEquals(180.0, tilted.rotate(-90).mutable().angle());
+        assertEquals(270.0, tilted.angle());
+        assertEquals('X', tilted.get(0, 0));
     }
 
     // ── set ──────────────────────────────────────────────────────────────────
@@ -235,28 +233,42 @@ class MutableArrayGridTest {
     }
 
     @Test
-    void rotateTwice90_equalsSingle180() {
-        MutableArrayGrid<Character> gridA = new ArrayGridBuilder<Character>(3, 3)
-                .row(0, new Character[]{null, 'N', null})
-                .row(1, new Character[]{'W',  '+', 'E'})
-                .row(2, new Character[]{null, 'S', null})
-                .mutable();
+    void rotate_movesEveryCell_ofNonSquareGrid() {
+        Grid<Character> original = new ArrayGridBuilder<Character>(3, 2)
+                .row(0, new Character[]{'A', 'B', 'C'})
+                .row(1, new Character[]{'D', 'E', 'F'})
+                .immutable();
 
-        MutableArrayGrid<Character> gridB = new ArrayGridBuilder<Character>(3, 3)
-                .row(0, new Character[]{null, 'N', null})
-                .row(1, new Character[]{'W',  '+', 'E'})
-                .row(2, new Character[]{null, 'S', null})
-                .mutable();
-
-        gridA.rotate(90);
-        gridA.rotate(90);
-        gridB.rotate(180);
-
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 3; col++) {
-                assertEquals(gridB.get(row, col), gridA.get(row, col),
-                        "Mismatch at (%d, %d)".formatted(row, col));
-            }
-        }
+        assertEquals("D A\nE B\nF C\n", original.rotate(90).immutable().toString());
+        assertEquals("F E D\nC B A\n", original.rotate(180).immutable().toString());
+        assertEquals("C F\nB E\nA D\n", original.rotate(270).immutable().toString());
+        assertEquals("C F\nB E\nA D\n", original.rotate(-90).immutable().toString());
+        assertEquals("A B C\nD E F\n", original.rotate(-720).immutable().toString());
+        assertEquals(original.rotate(180).immutable().toString(),
+                original.rotate(90).immutable().rotate(90).immutable().toString());
     }
+
+    @Test
+    void rotate_keepsEmptyRowsAndColumns() {
+        Grid<Character> original = new ArrayGridBuilder<Character>(3, 2).cell(0, 0, 'A').immutable();
+
+        assertEquals(". A\n. .\n. .\n", original.rotate(90).immutable().toString());
+        assertEquals(". . .\n. . .\n", new MutableArrayGrid<Character>(3, 2, 0).rotate(180).immutable().toString());
+    }
+
+    @Test
+    void rotate_byPartOfQuarterTurn_isRejected() {
+        assertThrows(IllegalArgumentException.class, () -> grid.rotate(45));
+        assertThrows(IllegalArgumentException.class, () -> grid.rotate(Double.NaN));
+    }
+
+    @Test
+    void canFit_returnsOutOfBounds_whenOriginIsOutside() {
+        var other = new ArrayGridBuilder<Character>(1, 1).cell(0, 0, 'X').immutable();
+
+        assertEquals(GridFitResult.OUT_OF_BOUNDS, grid.canFit(-1, 0, other, true));
+        assertEquals(GridFitResult.OUT_OF_BOUNDS, grid.fit(0, -1, other, true));
+        assertEquals(GridFitResult.OUT_OF_BOUNDS, grid.canFit(Integer.MAX_VALUE, 0, other, true));
+    }
+
 }

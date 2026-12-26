@@ -31,7 +31,8 @@ public class MutableArrayGrid<T> extends ArrayGrid<T> implements MutableGrid<T> 
     @Override
     public GridFitResult canFit(int originRow, int originColumn, Grid<T> other, boolean override) {
 
-        if (originRow + other.height() > height || originColumn + other.width() > width) return GridFitResult.OUT_OF_BOUNDS;
+        if (originRow < 0 || originColumn < 0) return GridFitResult.OUT_OF_BOUNDS;
+        if (originRow > height - other.height() || originColumn > width - other.width()) return GridFitResult.OUT_OF_BOUNDS;
 
         for (int row = originRow; row < originRow + other.height(); row++) {
             for (int column = originColumn; column < originColumn + other.width(); column++) {
