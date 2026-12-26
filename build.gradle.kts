@@ -94,6 +94,16 @@ subprojects {
                 artifactId = project.path.substring(1).replace(":", "-")
                 version = "${project.version}"
                 from(components["java"])
+
+                pom {
+                    licenses {
+                        license {
+                            name = "Apache-2.0"
+                            url = "https://www.apache.org/licenses/LICENSE-2.0.txt"
+                        }
+                    }
+                }
+
             }
         }
     }
