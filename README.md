@@ -23,7 +23,7 @@ Kern needs **Java 25** or newer.
 ```kotlin
 repositories {
     mavenCentral()
-    maven("https://reposlite.nimbra.net/snapshots")
+    maven("https://reposlite.nimbra.net/releases")
 }
 
 dependencies {
@@ -31,7 +31,7 @@ dependencies {
 }
 ```
 
-You can find the published versions [here](https://reposlite.nimbra.net/#/snapshots/me/bottdev).
+You can find the published versions [here](https://reposlite.nimbra.net/#/releases/me/bottdev).
 
 ## Examples
 
