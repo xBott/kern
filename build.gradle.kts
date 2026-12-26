@@ -118,8 +118,12 @@ subprojects {
             )
         }
     }
+    // Uploads start only when all modules are built, so they run in parallel and a failed build publishes nothing.
+    val preparationTasks = listOf("jar", "sourcesJar", "javadocJar",
+        "generatePomFileForMavenPublication", "generateMetadataFileForMavenPublication")
     tasks.withType<PublishToMavenRepository>().configureEach {
         dependsOn(checkCredentials)
+        mustRunAfter(rootProject.subprojects.flatMap { module -> preparationTasks.map { "${module.path}:$it" } })
     }
 
     // Parent folders such as kern-meta have no code of their own.
