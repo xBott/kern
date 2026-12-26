@@ -17,10 +17,11 @@ val repoUsername = credential("REPO_USERNAME")
 val repoPassword = credential("REPO_PASSWORD")
 val signingKey = credential("SIGNING_KEY")
 val signingPassword = credential("SIGNING_PASSWORD")
+val nextVersion = "0.2.0-SNAPSHOT"
 
 allprojects {
     project.group = "me.bottdev"
-    project.version = providers.gradleProperty("releaseVersion").getOrElse("0.0.52-SNAPSHOT")
+    project.version = providers.gradleProperty("releaseVersion").getOrElse(nextVersion)
 
     repositories {
         mavenCentral()
