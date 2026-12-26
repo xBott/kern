@@ -3,10 +3,12 @@ package me.bottdev.kern.memory.buffers;
 import me.bottdev.kern.memory.DataBuffer;
 import me.bottdev.kern.memory.DataBufferPool;
 import me.bottdev.kern.memory.Slab;
+import me.bottdev.kern.memory.pools.SlabDataBufferPool;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.nio.BufferOverflowException;
 import java.nio.ByteBuffer;
 
 import static org.assertj.core.api.Assertions.*;
@@ -56,8 +58,15 @@ class SlabDataBufferTest {
     }
 
     @Test
-    void initialWritableBytes_isZero() {
+    void writableBytes_isAmountThatCanBeWritten() {
+        assertThat(buffer.writableBytes()).isEqualTo(CHUNK_SIZE);
+
+        buffer.writeInt(1);
+        assertThat(buffer.writableBytes()).isEqualTo(CHUNK_SIZE - Integer.BYTES);
+
+        buffer.writeBytes(new byte[buffer.writableBytes()]);
         assertThat(buffer.writableBytes()).isZero();
+        assertThatThrownBy(() -> buffer.writeByte((byte) 1)).isInstanceOf(BufferOverflowException.class);
     }
 
     @Test
@@ -295,6 +304,15 @@ class SlabDataBufferTest {
 
             assertThat(buffer.getInt(0)).isEqualTo(42);
             copy.release();
+        }
+
+        @Test
+        void copy_keepsOriginalPosition_whenPoolIsExhausted() {
+            DataBufferPool pool = SlabDataBufferPool.builder().addTier(CHUNK_SIZE, 1).maxMemory(CHUNK_SIZE).build();
+            DataBuffer only = pool.allocate(CHUNK_SIZE).writeInt(1);
+
+            assertThatThrownBy(only::copy).isInstanceOf(OutOfMemoryError.class);
+            assertThat(only.position()).isEqualTo(Integer.BYTES);
         }
 
         @Test

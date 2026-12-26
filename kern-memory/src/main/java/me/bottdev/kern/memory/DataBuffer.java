@@ -16,7 +16,10 @@ public interface DataBuffer {
     /// Amount of bytes available for reading (limit − position).
     int readableBytes();
 
-    /// Amount of bytes available for writing (capacity − limit).
+    /// Amount of bytes that can be written before the limit is reached (limit − position).
+    ///
+    /// Reading and writing share one position, so this is the same number as [#readableBytes()].
+    /// After [#flip()], writing replaces data that is not read yet; call [#clear()] to write from the start.
     int writableBytes();
 
     /// Full capacity of the buffer in bytes.

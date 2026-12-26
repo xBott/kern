@@ -52,8 +52,8 @@ public final class SlabDataBuffer implements DataBuffer {
     }
 
 
-    @Override public int readableBytes() { checkNotReleased(); return buffer.limit() - buffer.position(); }
-    @Override public int writableBytes() { checkNotReleased(); return buffer.capacity() - buffer.limit();  }
+    @Override public int readableBytes() { checkNotReleased(); return buffer.remaining(); }
+    @Override public int writableBytes() { checkNotReleased(); return buffer.remaining(); }
     @Override public int capacity() { return buffer.capacity(); }
     @Override public int position() { checkNotReleased(); return buffer.position(); }
 
@@ -137,20 +137,13 @@ public final class SlabDataBuffer implements DataBuffer {
     @Override
     public DataBuffer copy() {
         checkNotReleased();
-        int savedPos   = buffer.position();
-        int savedLimit = buffer.limit();
+        int length = buffer.limit();
+        byte[] content = new byte[length];
+        buffer.get(0, content);
 
-        buffer.position(0);
-
-        DataBuffer destination = pool.allocate(savedLimit > 0 ? savedLimit : 1);
-        byte[] tmp = new byte[savedLimit];
-        buffer.get(tmp);
-
-        buffer.position(savedPos);
-        buffer.limit(savedLimit);
-
-        if (savedLimit > 0) {
-            destination.writeBytes(tmp);
+        DataBuffer destination = pool.allocate(Math.max(length, 1));
+        if (length > 0) {
+            destination.writeBytes(content);
             destination.flip();
         }
         return destination;
