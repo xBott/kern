@@ -1,6 +1,7 @@
 package me.bottdev.kern.commons.key;
 
 import lombok.NonNull;
+import me.bottdev.kern.commons.WeakInterner;
 
 import java.lang.invoke.MethodType;
 import java.util.Objects;
@@ -48,10 +49,10 @@ public record SimpleTypedKey<T>(Class<T> type, String qualifier) implements Type
     @Override
     @SuppressWarnings("unchecked")
     public T cast(Object object) {
-        // An object is never an instance of a primitive type, so `int` accepts `Integer`.
         Class<?> objectType = type.isPrimitive() ? MethodType.methodType(type).wrap().returnType() : type;
         if (!objectType.isInstance(object))
             throw new ClassCastException(object.getClass() + " can't be casted to " + type + " using TypedKey.");
+
         return (T) object;
     }
 
