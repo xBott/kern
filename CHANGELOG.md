@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Until `1.0.0`, a minor version can contain breaking changes.
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-26)
 
 The first release. The changes are compared with `0.0.51-SNAPSHOT`.
 
