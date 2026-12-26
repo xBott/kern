@@ -15,10 +15,12 @@ fun credential(name: String): String? =
 
 val repoUsername = credential("REPO_USERNAME")
 val repoPassword = credential("REPO_PASSWORD")
+val signingKey = credential("SIGNING_KEY")
+val signingPassword = credential("SIGNING_PASSWORD")
 
 allprojects {
     project.group = "me.bottdev"
-    project.version = "0.0.52-SNAPSHOT"
+    project.version = providers.gradleProperty("releaseVersion").getOrElse("0.0.52-SNAPSHOT")
 
     repositories {
         mavenCentral()
@@ -127,7 +129,7 @@ subprojects {
 
     if (!version.toString().endsWith("-SNAPSHOT")) {
         configure<SigningExtension> {
-            useGpgCmd()
+            if (signingKey != null) useInMemoryPgpKeys(signingKey, signingPassword) else useGpgCmd()
             sign(publishing.publications["maven"])
         }
     }
