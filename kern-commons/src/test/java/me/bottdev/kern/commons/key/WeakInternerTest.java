@@ -1,5 +1,6 @@
 package me.bottdev.kern.commons.key;
 
+import me.bottdev.kern.commons.WeakInterner;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
