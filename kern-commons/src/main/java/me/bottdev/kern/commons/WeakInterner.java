@@ -1,4 +1,4 @@
-package me.bottdev.kern.commons.key;
+package me.bottdev.kern.commons;
 
 import java.lang.ref.Reference;
 import java.lang.ref.ReferenceQueue;
@@ -10,13 +10,13 @@ import java.util.concurrent.ConcurrentHashMap;
 ///
 /// Instances are held weakly: one that is not used anywhere else can be garbage collected,
 /// so the interner does not keep classes or their class loaders in memory.
-final class WeakInterner<T> {
+public final class WeakInterner<T> {
 
     private final Map<Entry<T>, Entry<T>> entries = new ConcurrentHashMap<>();
     private final ReferenceQueue<T> collected = new ReferenceQueue<>();
 
     /// Returns the shared instance equal to the value. If there is none, the value becomes it.
-    T intern(T value) {
+    public T intern(T value) {
 
         removeCollected();
 
@@ -35,7 +35,7 @@ final class WeakInterner<T> {
     }
 
     /// Returns the number of held instances.
-    int size() {
+    public int size() {
         removeCollected();
         return entries.size();
     }
