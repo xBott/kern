@@ -13,7 +13,7 @@ import java.util.function.Consumer;
 /// When the buffer is full, new diagnostics overwrite the oldest ones. [#has(DiagnosticSeverity)] and
 /// [#hasErrors()] still count the overwritten ones, [#getDiagnostics()] does not contain them.
 /// Thread-safe.
-public class BufferedDiagnosticSink<D extends Diagnostic> implements DiagnosticSink<D> {
+public final class BufferedDiagnosticSink<D extends Diagnostic> implements DiagnosticSink<D> {
 
     private final Object lock = new Object();
     private final RingBuffer<D> buffer;

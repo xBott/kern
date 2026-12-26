@@ -13,7 +13,7 @@ import java.util.List;
 /// so sizes and snapshots are exact even while other threads add elements.
 ///
 /// Iteration goes over a snapshot. Single elements cannot be removed, and `null` is not allowed.
-public class ConcurrentRingBuffer<T> extends AbstractCollection<T> implements RingBuffer<T> {
+public final class ConcurrentRingBuffer<T> extends AbstractCollection<T> implements RingBuffer<T> {
 
     private final Object lock = new Object();
     private final Object[] data;
