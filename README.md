@@ -11,3 +11,6 @@ Kern is a set of Java libraries that provide diverse functionality like graphs a
 - FULL remake of tests.
 - Tree support
 - More algorithms
+
+## License
+Copyright 2026 <your name>. Licensed under the [Apache License 2.0](LICENSE).
