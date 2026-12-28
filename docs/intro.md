@@ -9,7 +9,7 @@ description: What Kern is, which problems it solves, and when to use it.
 
 # Introduction
 
-Kern is a set of small Java libraries: common utilities, graphs and grids, dependency resolution and annotation processing. Each module can be used on its own.
+Kern is a set of tiny Java libraries: common utilities, graphs and grids, dependency resolution and annotation processing. Each module can be used on its own.
 
 ## The problem it solves
 
